@@ -16,3 +16,5 @@ client/public/mediapipe/
 client/public/assets/models/
 tools/
 previews/
+
+*.log
