@@ -11,9 +11,9 @@ const audioDir = path.join(root, 'client/public/audio');
 const source = fs.readFileSync(path.join(root, 'client/src/soundSystem.js'), 'utf8');
 
 // --- 1. Assets -------------------------------------------------------------
-const names = ['lobby', 'game', 'tension', 'victory', 'event', 'leaderboard', 'reveal'];
+const names = ['lobby', 'game', 'tension', 'victory', 'event', 'leaderboard'];
 const meta = JSON.parse(fs.readFileSync(path.join(audioDir, 'tracks.json'), 'utf8'));
-assert.equal(meta.length, 7, 'seven loop tracks are described');
+assert.equal(meta.length, 6, 'six loop tracks are described');
 
 for (const name of names) {
   const file = path.join(audioDir, `${name}.mp3`);
@@ -36,11 +36,10 @@ for (const name of names) {
   assert.ok(Math.abs(entry.samples - expected) <= 1, `${name} loop lands on the beat grid`);
 }
 
-// The new original game melody has its own 150 BPM pulse; reveal has a dedicated 160 BPM cue.
-assert.equal(meta.find((m) => m.name === 'lobby').bpm, 100);
-assert.equal(meta.find((m) => m.name === 'game').bpm, 150);
-assert.equal(meta.find((m) => m.name === 'reveal').bpm, 160);
-assert.equal(meta.find((m) => m.name === 'reveal').bars, 8);
+// Tempos follow the reference recording's measured pulse (163 BPM game,
+// half-time 81 BPM lobby), not the melody.
+assert.equal(meta.find((m) => m.name === 'lobby').bpm, 81);
+assert.equal(meta.find((m) => m.name === 'game').bpm, 162);
 assert.equal(meta.find((m) => m.name === 'tension').bpm, 144);
 assert.equal(meta.find((m) => m.name === 'tension').bars, 3, 'last-five-seconds cue is exactly three bars');
 assert.ok(Math.abs(meta.find((m) => m.name === 'tension').seconds - 5) < 0.02, 'tension loop lasts exactly five seconds');

@@ -35,8 +35,5 @@ assert.ok(app.includes('ממשיכים בלי אפקט פנים'), 'a face-proce
 assert.ok(app.includes('setLeaderboardStep(7), intro + 5100'), 'leaderboard reveals five players one by one after the fastest-player callout');
 assert.ok(app.includes('setPodiumStage(3); try{ SFX.sfxWin() }catch{} }, 7680'), 'podium reveals third, second, then first with a dramatic pause');
 assert.doesNotMatch(app, /<DuckBonkReveal originalPhoto=\{player\.originalPhoto \|\| null\} funnyPhoto=\{player\.funnyPhoto\}/, 'final three-card podium does not launch three simultaneous duck scenes');
-assert.ok(app.includes('📷 סלפי') && app.includes('צלם סלפי'), 'selfie flow is a single simple camera action');
-assert.doesNotMatch(app, /או העלה תמונה|type="file"|<input type="checkbox" checked=\{photoConsent\}/, 'selfie screen has no upload picker or long consent checklist');
-assert.doesNotMatch(reveal, /FALLBACK_WARPS|duck-warp-/, 'a CSS trick is never presented as a real processed face distortion');
-assert.ok(app.includes("SFX.playMusic('reveal')"), 'answer reveal has a dedicated soundtrack');
+assert.ok(app.includes('סלפי לאפקט מצחיק בסוף המשחק (אופציונלי)') && app.includes('ייתכן שהתמונה והגרסה המעובדת יוצגו למשתתפי החדר'), 'short photo consent explains possible room-wide display without a long warning block');
 console.log('PASS duck reveal, opt-in source-photo flow, bounded face processing, and shorter score transitions.');

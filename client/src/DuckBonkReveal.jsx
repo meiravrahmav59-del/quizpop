@@ -2,13 +2,21 @@ import { useEffect, useMemo, useState } from 'react'
 import * as SFX from './soundSystem'
 import './duck-bonk.css'
 
-// A face is only changed when the on-device pipeline supplied a real processed image.
+// Comic warps used when there is no processed portrait: the consented source
+// photo (or the emoji fallback) still gets visibly deformed after the bonk.
+// Real faces get one of the 30 processed presets from the on-device pipeline.
+const FALLBACK_WARPS = ['duck-warp-a', 'duck-warp-b', 'duck-warp-c', 'duck-warp-d', 'duck-warp-e', 'duck-warp-f']
+function seedOf(value) {
+  let h = 0
+  for (let i = 0; i < value.length; i += 1) h = (h * 31 + value.charCodeAt(i)) | 0
+  return Math.abs(h)
+}
 
 /**
- * A harmless cartoon reveal: a friendly duck waddles onto the courtroom stage,
- * taps a springy cushion beside the witness chair with a padded toy mallet,
- * and a magical sparkle reveals the opted-in funny portrait. No contact or
- * impact is shown on the participant.
+ * A harmless cartoon reveal: a friendly duck waddles across a small theatre
+ * stage toward the portrait seated in a witness chair, taps the spring cushion
+ * beside the chair with a padded toy mallet, and reveals the processed funny
+ * portrait. The mallet never touches the participant or their face.
  */
 export default function DuckBonkReveal({
   originalPhoto = null,
@@ -30,6 +38,10 @@ export default function DuckBonkReveal({
   const timings = useMemo(() => cinematic
     ? { impact: 1780, reveal: 2050, finish: 3050, walk: '1.35s', hammerDelay: '1.28s', hammerDuration: '.52s' }
     : { impact: 580, reveal: 720, finish: 1150, walk: '.70s', hammerDelay: '.35s', hammerDuration: '.38s' }, [cinematic])
+  const warpClass = useMemo(
+    () => FALLBACK_WARPS[seedOf(`${fallback}|${funnyPhoto ? funnyPhoto.length : 0}|${originalPhoto ? originalPhoto.length : 0}`) % FALLBACK_WARPS.length],
+    [fallback, funnyPhoto, originalPhoto]
+  )
 
   useEffect(() => {
     if (!visible) {
@@ -84,6 +96,7 @@ export default function DuckBonkReveal({
       role="img"
       aria-label={alt}
     >
+      {cinematic && <div className="duck-bonk-stage-curtains" aria-hidden="true" />}
       {cinematic && <div className="duck-bonk-spotlight" aria-hidden="true" />}
       {cinematic && <div className="duck-bonk-flash" aria-hidden="true" />}
       {cinematic && <div className="duck-bonk-shockwave" aria-hidden="true" />}
@@ -95,6 +108,14 @@ export default function DuckBonkReveal({
             const angle = (index * 25.7 - 90) * (Math.PI / 180)
             return <i key={index} style={{ '--i': index, '--tx': `${Math.round(Math.cos(angle) * 150)}px`, '--ty': `${Math.round(Math.sin(angle) * 150 + 70)}px`, '--d': `${(index % 4) * 0.05}s` }} />
           })}
+        </div>
+      )}
+      {cinematic && (
+        <div className="duck-bonk-chair" aria-hidden="true">
+          <div className="duck-bonk-chair-back" />
+          <div className="duck-bonk-seated-body"><i /></div>
+          <div className="duck-bonk-chair-seat" />
+          <div className="duck-bonk-chair-legs" />
         </div>
       )}
       {originalPhoto && (
@@ -114,12 +135,12 @@ export default function DuckBonkReveal({
         />
       )}
       {showFallback && (
-        <div className="duck-bonk-fallback" aria-hidden="true">
-          {fallback}
+        <div className={`duck-bonk-fallback ${isRevealed && animateWithoutPhoto ? (cinematic ? warpClass : 'is-silly') : ''}`} aria-hidden="true">
+          {isRevealed && animateWithoutPhoto ? '🤪' : fallback}
         </div>
       )}
-      {cinematic && <div className="duck-bonk-stand" aria-hidden="true" />}
-      {cinematic && <div className="duck-bonk-cushion" aria-hidden="true"><span>בּוֹיְנְג</span></div>}
+      {cinematic && <div className="duck-bonk-stage-floor" aria-hidden="true" />}
+      {cinematic && <div className="duck-bonk-cushion" aria-hidden="true"><span>בּוֹיְנְג!</span></div>}
       {!originalPhoto && funnyPhoto && !isRevealed && <div className="duck-bonk-secret-shade" aria-hidden="true" />}
 
       {isPlaying && (

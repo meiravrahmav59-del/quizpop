@@ -8,7 +8,6 @@ assert.match(source, /const QUIZPOP_THEME = \[/, 'main original tune exists');
 assert.match(source, /const QUIZPOP_LOBBY = \[/, 'lobby arrangement exists');
 assert.match(source, /const QUIZPOP_VICTORY = \[/, 'victory arrangement exists');
 assert.match(source, /const QUIZPOP_LEADERBOARD = \[/, 'leaderboard suspense arrangement exists');
-assert.match(source, /const QUIZPOP_REVEAL = \[/, 'answer reveal has a separate fallback melody');
 assert.match(source, /const leaderboard = musicMode === 'leaderboard'/, 'leaderboard is distinct from the lobby mode');
 assert.match(source, /function musicScheduler\(\)/, 'look-ahead scheduler exists');
 assert.match(source, /MUSIC_LOOKAHEAD_MS = 120/, 'scheduler fills a short audio buffer ahead');
@@ -16,7 +15,7 @@ assert.match(source, /MUSIC_SCHEDULER_MS = 25/, 'scheduler checks frequently eno
 assert.match(source, /Number\.isFinite\(at\) \? Math\.max\(c\.currentTime, at\)/, 'tones can be scheduled at absolute audio times');
 assert.match(source, /nextMode === 'tension' \? 144/, 'countdown mode increases tempo');
 assert.match(source, /nextMode === 'leaderboard' \? 108/, 'leaderboard fallback has its own tempo');
-assert.match(source, /nextMode === 'game' \? 150/, 'live quiz mode uses an energetic tempo');
+assert.match(source, /nextMode === 'game' \? 128/, 'live quiz mode uses an energetic tempo');
 assert.match(source, /musicNote\(freq \* 2/, 'lead has an upper harmonic for a brighter synth tone');
 assert.match(source, /if \(\(stepInBar === 4 \|\| stepInBar === 12\) && !lobby\)/, 'main game groove includes clap/snare backbeats');
 assert.match(source, /if \(\[2, 6, 10, 14\]\.includes\(stepInBar\)/, 'off-beat chord stabs create a bouncy quiz-show groove');

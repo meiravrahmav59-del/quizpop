@@ -12,14 +12,14 @@ let musicOn = true;
 let fxOn = true;
 let fxVolume = 0.7;
 let musicVolume = 0.35;
-let musicMode = 'idle'; // idle | game | tension | victory | leaderboard | reveal
+let musicMode = 'idle'; // idle | game | tension | victory | leaderboard
 let musicStep = 0;
 const noiseBufferCache = new Map();
 
 // ---------------------------------------------------------------------------
 // Rendered soundtrack layer.
 //
-// Seven original loops are pre-rendered offline (see tools/render_quizpop_tracks.cjs)
+// Four original loops are pre-rendered offline (see tools/render_quizpop_tracks.cjs)
 // and served from /audio. When a loop is decoded it replaces the live synth for
 // that mode: the loop is sample-aligned, so `loop = true` is truly gapless. If
 // the files cannot be fetched (offline, blocked, old build) the live synth keeps
@@ -31,7 +31,6 @@ const TRACK_URLS = {
   tension: '/audio/tension.mp3',
   victory: '/audio/victory.mp3',
   leaderboard: '/audio/leaderboard.mp3',
-  reveal: '/audio/reveal.mp3',
   // Not a music mode: this short hype loop is layered *over* the current bed
   // for the two-to-six seconds a cinematic event is on screen.
   event: '/audio/event.mp3',
@@ -259,20 +258,13 @@ export function sfxPodium() {
 }
 
 export function sfxReveal() {
-  // A more dramatic original game-show reveal: accelerating roll, rising fifths,
-  // bright chord hit and a low impact that reads clearly on phone speakers.
-  for (let i = 0; i < 14; i++) {
-    const at = i * 0.032;
-    noise({ dur: 0.028, vol: 0.009 + i * 0.0012, when: at, low: 1500, high: 9000 });
+  // Drum-roll-ish rise into the answer reveal, then a soft hit.
+  for (let i = 0; i < 8; i++) {
+    noise({ dur: 0.035, vol: 0.008 + i * 0.0015, when: i * 0.045, low: 1200, high: 7000 });
   }
-  [392, 493.88, 587.33, 783.99, 987.77].forEach((freq, i) => {
-    tone({ freq, dur: 0.32, type: 'triangle', vol: 0.025 + i * 0.003, when: 0.18 + i * 0.105, slide: freq * 0.035, release: 0.25 });
-  });
-  [523.25, 659.25, 783.99, 1046.5].forEach((freq) => {
-    tone({ freq, dur: 0.62, type: 'sine', vol: 0.028, when: 0.78, release: 0.5 });
-  });
-  tone({ freq: 73.42, dur: 0.42, type: 'sine', vol: 0.095, when: 0.78, slide: -18, release: 0.32 });
-  noise({ dur: 0.22, vol: 0.026, when: 0.78, low: 250, high: 6500 });
+  tone({ freq: 329.63, dur: 0.4, type: 'triangle', vol: 0.05, when: 0.1, slide: 260, release: 0.25 });
+  tone({ freq: 659.25, dur: 0.22, type: 'sine', vol: 0.03, when: 0.4, release: 0.2 });
+  noise({ dur: 0.14, vol: 0.02, when: 0.4, low: 300, high: 5000 });
 }
 
 export function sfxAnswer() {
@@ -352,39 +344,38 @@ export function sfxEvent(type) {
 
 // ---------------------------------------------------------------------------
 // QUIZPOP soundtrack: bright, bouncy original quiz-show theme.
-// Four bars over a minor-key Gm - Eb - Bb - F progression, 16th-note grid.
-// Rendered loop tracks carry the full arrangement; these motifs are the offline fallback.
+// Four bars over a I-V-vi-IV bounce (G - D - Em - C), 16th-note grid.
+// The hook is reused in every mode so the game keeps one recognizable identity.
 // ---------------------------------------------------------------------------
 const THEME_CHORDS = [
-  { root: 98.00, notes: [392.00, 466.16, 587.33] }, // G minor
-  { root: 77.78, notes: [311.13, 392.00, 466.16] }, // Eb major
-  { root: 116.54, notes: [349.23, 466.16, 587.33] }, // Bb major
-  { root: 87.31, notes: [349.23, 440.00, 523.25] }, // F major
+  { root: 98.00, notes: [392.00, 493.88, 587.33] }, // G
+  { root: 73.42, notes: [293.66, 369.99, 440.00] }, // D
+  { root: 82.41, notes: [329.63, 392.00, 493.88] }, // Em
+  { root: 65.41, notes: [261.63, 329.63, 392.00] }, // C
 ];
 
 const QUIZPOP_THEME = [
-  [0, 783.99, 0.075], [3, 932.33, 0.05], [4, 1174.66, 0.08], [8, 932.33, 0.075], [11, 783.99, 0.06], [12, 587.33, 0.10],
-  [16, 698.46, 0.075], [19, 932.33, 0.05], [20, 1174.66, 0.08], [24, 1396.91, 0.09], [27, 1174.66, 0.06], [28, 932.33, 0.12],
-  [32, 932.33, 0.075], [34, 1174.66, 0.05], [36, 1396.91, 0.09], [40, 1174.66, 0.075], [42, 932.33, 0.06], [44, 783.99, 0.08], [46, 932.33, 0.10],
-  [48, 880.00, 0.08], [50, 698.46, 0.07], [52, 932.33, 0.07], [54, 1046.50, 0.08], [56, 932.33, 0.07], [58, 880.00, 0.08], [60, 1174.66, 0.10], [62, 1396.91, 0.18],
+  // Bar 1 - G (short, staccato call)
+  [0, 783.99, 0.075], [1, 783.99, 0.05], [2, 987.77, 0.08], [4, 1174.66, 0.10],
+  [6, 987.77, 0.06], [8, 1174.66, 0.075], [10, 1318.51, 0.10], [12, 1174.66, 0.07],
+  [14, 987.77, 0.09],
+  // Bar 2 - D (sequenced answer)
+  [16, 880.00, 0.075], [18, 880.00, 0.05], [20, 1108.73, 0.08], [24, 1174.66, 0.10],
+  [26, 880.00, 0.06], [28, 739.99, 0.09], [30, 880.00, 0.14],
+  // Bar 3 - Em (climbing)
+  [32, 987.77, 0.075], [34, 987.77, 0.05], [36, 1318.51, 0.10], [38, 1174.66, 0.075],
+  [40, 987.77, 0.07], [42, 783.99, 0.07], [44, 880.00, 0.08], [46, 987.77, 0.10],
+  // Bar 4 - C (resolve + pickup)
+  [48, 1046.50, 0.08], [50, 987.77, 0.07], [52, 783.99, 0.07], [54, 659.25, 0.08],
+  [56, 783.99, 0.07], [58, 880.00, 0.08], [60, 987.77, 0.10], [62, 1174.66, 0.20],
 ];
 
 const QUIZPOP_LOBBY = [
-  [0, 783.99, 0.14], [4, 932.33, 0.16], [8, 1174.66, 0.18], [12, 932.33, 0.14],
-  [16, 698.46, 0.14], [20, 932.33, 0.18], [24, 1174.66, 0.14], [28, 932.33, 0.16],
-  [32, 932.33, 0.14], [36, 1174.66, 0.18], [40, 1396.91, 0.16], [44, 1174.66, 0.14],
-  [48, 880.00, 0.15], [52, 698.46, 0.15], [56, 932.33, 0.15], [60, 1396.91, 0.20],
-];
-
-const QUIZPOP_REVEAL = [
-  [0, 783.99, 0.08], [2, 987.77, 0.07], [4, 1174.66, 0.08], [6, 1318.51, 0.07],
-  [8, 987.77, 0.08], [10, 1174.66, 0.07], [12, 1396.91, 0.08], [14, 1567.98, 0.09],
-  [16, 880.00, 0.08], [18, 1174.66, 0.07], [20, 1396.91, 0.08], [22, 1567.98, 0.07],
-  [24, 1174.66, 0.08], [26, 1396.91, 0.07], [28, 1760.00, 0.08], [30, 1975.53, 0.10],
-  [32, 987.77, 0.08], [34, 1174.66, 0.07], [36, 1396.91, 0.08], [38, 1760.00, 0.07],
-  [40, 1318.51, 0.08], [42, 1567.98, 0.07], [44, 1760.00, 0.08], [46, 1975.53, 0.09],
-  [48, 1174.66, 0.08], [50, 1396.91, 0.07], [52, 1760.00, 0.08], [54, 1975.53, 0.07],
-  [56, 1567.98, 0.08], [58, 1760.00, 0.07], [60, 1975.53, 0.08], [62, 2093.00, 0.12],
+  // Relaxed version of the same hook: half-time, no kick drive.
+  [0, 783.99, 0.14], [4, 987.77, 0.16], [8, 1174.66, 0.18], [12, 987.77, 0.14],
+  [16, 880.00, 0.14], [20, 1174.66, 0.18], [24, 1108.73, 0.14], [28, 880.00, 0.16],
+  [32, 987.77, 0.14], [36, 1318.51, 0.18], [40, 1174.66, 0.16], [44, 987.77, 0.14],
+  [48, 1046.50, 0.15], [52, 880.00, 0.15], [56, 783.99, 0.15], [60, 987.77, 0.20],
 ];
 
 const QUIZPOP_VICTORY = [
@@ -491,7 +482,6 @@ function musicTick(step, at) {
   const tension = musicMode === 'tension'
   const victory = musicMode === 'victory'
   const leaderboard = musicMode === 'leaderboard'
-  const reveal = musicMode === 'reveal'
   const lobby = musicMode === 'idle'
 
   // Four-on-the-floor kick with two syncopated pushes for the bounce.
@@ -499,8 +489,6 @@ function musicTick(step, at) {
     musicKick(at, tension ? 0.11 : 0.095)
   } else if (victory && stepInBar % 4 === 0) {
     musicKick(at, 0.07)
-  } else if (reveal && stepInBar % 4 === 0) {
-    musicKick(at, 0.06)
   } else if (lobby && stepInBar % 4 === 0) {
     musicKick(at, 0.04)
   } else if (leaderboard && (stepInBar === 0 || stepInBar === 8)) {
@@ -548,19 +536,17 @@ function musicTick(step, at) {
     musicNote(chord.root, 0.14, bassVol, at, 'triangle', 0.06, 0, 0, 900)
   } else if (leaderboard && (stepInBar === 0 || stepInBar === 8)) {
     musicNote(chord.root, 0.12, bassVol, at, 'triangle', 0.06, 0, 0, 900)
-  } else if (reveal && stepInBar % 4 === 0) {
-    musicNote(chord.root, 0.10, bassVol * 0.8, at, 'triangle', 0.06, 0, 0, 1000)
   }
 
   // Off-beat chord stabs create the quiz-show bounce.
-  if ([2, 6, 10, 14].includes(stepInBar) && (game || lobby || leaderboard || reveal)) {
+  if ([2, 6, 10, 14].includes(stepInBar) && (game || lobby || leaderboard)) {
     chord.notes.forEach((freq, index) => {
       musicNote(freq, 0.07, lobby ? 0.012 : leaderboard ? 0.014 : tension ? 0.02 : 0.018, at + index * 0.003, 'square', 0.05, (index - 1) * 0.22, 0.08, 4200)
     })
   }
 
   // Fast bubbling arpeggio - the signature sparkle of the theme.
-  if ((game || victory || lobby || reveal) && !tension) {
+  if ((game || victory || lobby) && !tension) {
     const arp = [chord.notes[0], chord.notes[2], chord.notes[1], chord.notes[2]]
     const arpNote = arp[stepInBar % 4] * (stepInBar % 8 < 4 ? 2 : 4)
     musicNote(arpNote, 0.04, lobby ? 0.006 : victory ? 0.011 : 0.0075, at, 'square', 0.035, stepInBar % 2 ? 0.18 : -0.18, 0.05, 6500)
@@ -571,18 +557,17 @@ function musicTick(step, at) {
     musicNote(note, 0.06, 0.012, at, 'triangle', 0.05, stepInBar % 4 ? 0.14 : -0.14, 0.08, 5200)
   }
 
-  // Game and lobby share the new minor-key identity; reveal and podium use
-  // their own distinct fallback hooks so each phase sounds unmistakable.
+  // The same main hook is heard in every mode. Every fourth loop the game
+  // drops into the lighter lobby phrase as a short breakdown.
   const loop = Math.floor(step / 64)
   const melody = victory ? QUIZPOP_VICTORY
     : leaderboard ? QUIZPOP_LEADERBOARD
-    : reveal ? QUIZPOP_REVEAL
     : lobby ? QUIZPOP_THEME
     : (!tension && loop % 4 === 3) ? QUIZPOP_LOBBY
     : QUIZPOP_THEME
   for (const [positionInLoop, freq, dur] of melody) {
     if (positionInLoop !== position) continue
-    const leadVol = lobby ? 0.038 : leaderboard ? 0.042 : victory ? 0.046 : reveal ? 0.052 : tension ? 0.042 : 0.05
+    const leadVol = lobby ? 0.038 : leaderboard ? 0.042 : victory ? 0.046 : tension ? 0.042 : 0.05
     // Plucky square lead through a lowpass: the bright "toy synth" quiz voice.
     musicNote(freq, dur, leadVol, at, leaderboard ? 'triangle' : 'square', lobby ? 0.1 : 0.06, -0.05, 0.14, lobby ? 3200 : 4600)
     musicNote(freq * 2, Math.min(0.06, dur), leadVol * 0.22, at + 0.004, 'sine', 0.05, 0.09)
@@ -827,7 +812,7 @@ export function stopEventMusic(fade = 0.22) {
 
 
 export function playMusic(mode = 'idle') {
-  const nextMode = ['idle', 'game', 'tension', 'victory', 'leaderboard', 'reveal'].includes(mode) ? mode : 'idle'
+  const nextMode = ['idle', 'game', 'tension', 'victory', 'leaderboard'].includes(mode) ? mode : 'idle'
   const sameMode = musicMode === nextMode
   if (sameMode && (trackSource || musicTimer)) return
   musicMode = nextMode
@@ -850,7 +835,7 @@ export function playMusic(mode = 'idle') {
   // Keep the step position on a mode change (e.g. game -> last-5-seconds) so
   // the harmony continues instead of jumping back to bar one. stopMusic()
   // already resets the position for a real stop/restart.
-  const bpm = nextMode === 'tension' ? 144 : nextMode === 'victory' ? 132 : nextMode === 'leaderboard' ? 108 : nextMode === 'game' ? 150 : nextMode === 'reveal' ? 160 : 120
+  const bpm = nextMode === 'tension' ? 144 : nextMode === 'victory' ? 132 : nextMode === 'leaderboard' ? 108 : nextMode === 'game' ? 128 : 120
   musicStepSeconds = 60 / bpm / 4
   musicNextTime = c.currentTime + 0.045
   musicTimer = setInterval(musicScheduler, MUSIC_SCHEDULER_MS)

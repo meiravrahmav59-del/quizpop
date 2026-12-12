@@ -10,7 +10,7 @@
     "build": "npm --prefix client run build",
     "build:deploy": "npm --prefix client ci && node scripts/prepare-static-assets.mjs && npm --prefix client run build && npm --prefix server ci --omit=dev",
     "start": "npm --prefix server run start",
-    "test": "npm run test:server && npm run test:flow-static && npm run test:launcher-modules && npm run test:ngrok-config && npm run test:join-probe && npm run test:e2e && npm run test:load && npm run test:port-fallback && node tests/design-v11-static.test.cjs && node tests/duck-bonk-reveal.test.cjs",
+    "test": "npm run test:server && npm run test:flow-static && npm run test:launcher-modules && npm run test:ngrok-config && npm run test:join-probe && npm run test:e2e && npm run test:load && npm run test:port-fallback && node tests/design-v11-static.test.cjs && node tests/duck-bonk-reveal.test.cjs && node tests/show-v16-static.test.cjs",
     "test:e2e": "node tests/e2e.mjs",
     "test:load": "node tests/load.mjs",
     "test:server": "npm --prefix server test",
