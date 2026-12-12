@@ -9,8 +9,10 @@ const CINEMATIC_3D_EVENTS = new Set([
 
 // The 2D canvas remains as a lightweight fallback while the WebGL layer adds depth.
 export default function EffectLayers({ event, reducedMotion = false }) {
-  if (!event) return null
-  const use3D = !reducedMotion && CINEMATIC_3D_EVENTS.has(event.type)
+  // Reduced-motion mode must suppress the animated 2D canvas as well as WebGL.
+  // Keeping the cue silent is preferable to animating against the user's setting.
+  if (!event || reducedMotion) return null
+  const use3D = CINEMATIC_3D_EVENTS.has(event.type)
   return (
     <>
       <FxCanvas event={event} />

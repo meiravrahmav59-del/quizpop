@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import './design-v11.css'
 import './show-v16.css'
+import './cinema-v17.css'
 import App from './App.jsx'
 import PreviewLab from './PreviewLab.jsx'
 

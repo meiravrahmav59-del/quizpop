@@ -1,8 +1,8 @@
 ﻿{
-  "name": "psychoquiz",
-  "version": "1.0.0",
+  "name": "quizpop",
+  "version": "17.0.0",
   "private": true,
-  "description": "PsychoQuiz - psychedelic realtime quiz app",
+  "description": "QUIZPOP - live interactive broadcast quiz arena",
   "scripts": {
     "install:all": "npm --prefix server install && npm --prefix client install",
     "dev:server": "npm --prefix server run start",
@@ -14,7 +14,7 @@
     "test:e2e": "node tests/e2e.mjs",
     "test:load": "node tests/load.mjs",
     "test:server": "npm --prefix server test",
-    "test:flow-static": "node --test tests/quiz-import.test.mjs && node --test tests/face-crop.test.mjs && node tests/round-flow-static.test.cjs && node tests/music-theme.test.cjs && node tests/soundtrack-assets.test.cjs && node tests/show-flow-v14.test.cjs && node tests/user-feedback-v16.test.cjs",
+    "test:flow-static": "node --test tests/quiz-import.test.mjs && node --test tests/face-crop.test.mjs && node tests/round-flow-static.test.cjs && node tests/music-theme.test.cjs && node tests/soundtrack-assets.test.cjs && node tests/show-flow-v14.test.cjs && node tests/user-feedback-v16.test.cjs && node tests/cinema-v17-static.test.cjs && node tests/quiz-library.test.mjs && node tests/public-quiz-utils.test.cjs",
     "build:android": "cmd /c BUILD_ANDROID.bat",
     "dev:desktop": "cmd /c RUN_DESKTOP.bat",
     "test:join-probe": "node tests/public-join-probe.test.mjs",
@@ -23,5 +23,3 @@
     "test:ngrok-config": "node tests/ngrok-config.test.cjs"
   }
 }
-
-

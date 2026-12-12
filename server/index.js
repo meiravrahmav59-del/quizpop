@@ -109,11 +109,11 @@ app.post('/api/logout', auth, (req, res) => { sessions.delete(req.token); res.js
 // Quizzes
 app.get('/api/quizzes', auth, (req, res) => res.json({ quizzes: db.listQuizzesByUser(req.user.id) }));
 app.post('/api/quizzes', auth, (req, res) => {
-  const { id, title, description, questions } = req.body || {};
+  const { id, title, description, category, isPublic, questions } = req.body || {};
   const norm = normalizeQuiz(questions);
   if (!String(title||'').trim()) return res.status(400).json({ error: 'חסר שם לחידון.' });
   if (norm.length === 0) return res.status(400).json({ error: 'החידון ריק. הוסף לפחות שאלה אחת.' });
-  const q = db.saveQuiz({ id: id || null, ownerId: req.user.id, title: String(title).trim().slice(0,80), description, questions: norm });
+  const q = db.saveQuiz({ id: id || null, ownerId: req.user.id, title: String(title).trim().slice(0,80), description, category, isPublic: isPublic === true, questions: norm });
   res.json({ quiz: q });
 });
 app.delete('/api/quizzes/:id', auth, (req, res) => { res.json({ ok: db.deleteQuiz(req.params.id, req.user.id) }); });
@@ -634,7 +634,7 @@ io.on('connection', (socket) => {
       const opts = options || { mode, randomize, randomizeAnswers, lateJoin, ownerId, showQuestionsOnDevices };
       const normalized = normalizeQuiz(quiz);
       if (normalized.length === 0) return socket.emit('error_msg', { message: 'החידון ריק. הוסף לפחות שאלה אחת.' });
-      const mode2 = ['classic','team','practice','escape'].includes(opts?.mode) ? opts.mode : 'classic';
+      const mode2 = ['classic','team','escape','fast'].includes(opts?.mode) ? opts.mode : 'classic';
       let finalQuiz = normalized;
       if (opts?.randomize) finalQuiz = shuffle(finalQuiz);
       if (opts?.randomizeAnswers) {

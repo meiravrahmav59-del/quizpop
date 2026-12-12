@@ -3,6 +3,7 @@ import { io } from 'socket.io-client'
 import { Capacitor } from '@capacitor/core'
 import QRCode from 'qrcode'
 import './index.css'
+import { makeSavedQuizRecord, upsertSavedQuiz } from './quiz-library.js'
 import { makeEvent, EVENT } from './eventDirector'
 import EffectLayers from './EffectLayers'
 import * as SFX from './soundSystem'
@@ -377,8 +378,10 @@ export default function App() {
   })
   const [editingLibraryId, setEditingLibraryId] = useState(null)
   const [saveNotice, setSaveNotice] = useState('')
+  const [editingQuizId, setEditingQuizId] = useState(null)
   const [history, setHistory] = useState(() => { try { return JSON.parse(localStorage.getItem('pq_history')||'[]') } catch { return [] } })
-  const [createMeta, setCreateMeta] = useState({ name: '', description: '', category: 'ידע כללי', isPublic: true })
+  const [createMeta, setCreateMeta] = useState({ name: '', description: '', category: 'ידע כללי', isPublic: false })
+  useEffect(() => { try { localStorage.setItem('pq_my_quizzes', JSON.stringify(myQuizzes)) } catch {} }, [myQuizzes])
   const [podiumStage, setPodiumStage] = useState(3)
   const [bonusOffer, setBonusOffer] = useState(null)
   const [x2Active, setX2Active] = useState(false)
@@ -463,6 +466,22 @@ export default function App() {
   const [leaderboardStep, setLeaderboardStep] = useState(0)
   const [fastestOverlay, setFastestOverlay] = useState(null)
   const [liveReactions, setLiveReactions] = useState([])
+
+  // A single controlled transition system gives every screen change the same
+  // broadcast-style arrival. It never delays game timers or socket events.
+  useEffect(() => {
+    const root = document.querySelector('.app')
+    if (!root) return undefined
+    root.classList.remove('qp-screen-enter')
+    void root.offsetWidth
+    root.classList.add('qp-screen-enter')
+    const timer = window.setTimeout(() => root.classList.remove('qp-screen-enter'), 560)
+    return () => window.clearTimeout(timer)
+  }, [screen])
+
+  useEffect(() => {
+    document.documentElement.dataset.qpMotion = reducedMotion ? 'reduced' : 'full'
+  }, [reducedMotion])
 
   useEffect(() => {
     if (!questionIntro) return
@@ -1190,6 +1209,27 @@ export default function App() {
     stopCamera()
   }
 
+  function saveCurrentQuizToLibrary() {
+    const id = editingQuizId || `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+    const previous = myQuizzes.find(item => item?.id === id)
+    try {
+      const record = makeSavedQuizRecord({
+        id,
+        name: quizTitle,
+        description: createMeta.description,
+        category: createMeta.category,
+        questions: quiz,
+        played: previous?.played || 0,
+      })
+      setMyQuizzes(current => upsertSavedQuiz(current, record))
+      setEditingQuizId(id)
+      return record
+    } catch (error) {
+      setError(error?.message || 'לא הצלחתי לשמור את החידון במכשיר.')
+      return null
+    }
+  }
+
   function createGame() {
     ensureAudio()
     setError('')
@@ -1225,6 +1265,9 @@ export default function App() {
       return
     }
     const user = getUser()
+    // Do not start a room if the local draft cannot be saved: that would make
+    // the creator believe the quiz is safely stored when it is not.
+    if (!saveCurrentQuizToLibrary()) return
     sock.emit('create_game', { quizTitle: quizTitle || 'QUIZPOP', quiz: finalQuiz, mode: gameMode, randomize, randomizeAnswers, lateJoin, teamCount, showQuestionsOnDevices, hostToken: getHostToken(), ownerId: user?.id||null })
   }
 
@@ -1354,7 +1397,7 @@ export default function App() {
         <header className="qp-home-topbar" style={{background:'#fff', borderBottom:'1px solid #e8e3f5', padding:'10px 22px', display:'flex', alignItems:'center', gap:20, flexWrap:'wrap', position:'sticky', top:0, zIndex:10}}>
           <div style={{fontWeight:900,fontSize:26,color:'#46178f',letterSpacing:-1,cursor:'pointer'}} onClick={()=>setHomeTab('home')}>QUIZPOP</div>
           <nav className="qp-home-nav">
-            {[['home','בית'],['quizzes','החידונים שלי'],['discover','גלה'],['reports','דוחות']].map(([k,l])=>(
+            {[['home','בית'],['quizzes','החידונים שלי'],['discover','רעיונות'],['reports','דוחות']].map(([k,l])=>(
               <button key={k} className={`qp-home-nav-button${homeTab===k?' is-active':''}`} onClick={()=>setHomeTab(k)}>{l}</button>
             ))}
           </nav>
@@ -1392,13 +1435,13 @@ export default function App() {
                   <small>הצטרפות עם קוד משחק</small>
                   <i>יאללה, נכנסים ←</i>
                 </button>
-                <button className="qp-home-action create" onClick={()=>{ setCreateMeta({ name:'', description:'', category:'ידע כללי', isPublic:true }); setScreen('create') }}>
+                <button className="qp-home-action create" onClick={()=>{ setCreateMeta({ name:'', description:'', category:'ידע כללי', isPublic:false }); setEditingQuizId(null); setScreen('create') }}>
                   <span className="qp-home-action-icon">✨</span>
                   <b>יצירת חידון חדש</b>
                   <small>בונים שאלות ומתחילים</small>
                   <i>ממציאים בלגן ←</i>
                 </button>
-                <button className="qp-home-action continue" onClick={()=>{ if(myQuizzes[0]){ setEditingLibraryId(myQuizzes[0].id||null); setQuiz(myQuizzes[0].questions||DEFAULT_QUIZ); setQuizTitle(myQuizzes[0].name||'חידון') } setRole('host'); setScreen('host_edit') }}>
+                <button className="qp-home-action continue" onClick={()=>{ if(myQuizzes[0]){ setEditingQuizId(myQuizzes[0].id); setCreateMeta({name:myQuizzes[0].name||'',description:myQuizzes[0].description||'',category:myQuizzes[0].category||'ידע כללי',isPublic:false}); setQuiz(myQuizzes[0].questions||DEFAULT_QUIZ); setQuizTitle(myQuizzes[0].name||'חידון') } setRole('host'); setScreen('host_edit') }}>
                   <span className="qp-home-action-icon">🕹️</span>
                   <b>המשך מאיפה שעצרת</b>
                   <small>{myQuizzes[0] ? myQuizzes[0].name : 'עריכת החידון הנוכחי'}</small>
@@ -1425,7 +1468,7 @@ export default function App() {
               <div style={{display:'flex',gap:10,flexWrap:'wrap',marginBottom:16}}>
                 <input className="input" placeholder="⌕ חיפוש חידון..." value={searchQ} onChange={e=>setSearchQ(e.target.value)}
                   style={{flex:1,minWidth:200,background:'#fff',color:'#222',border:'1px solid #e0d8f0'}} />
-                <button className="btn" onClick={()=>{ setCreateMeta({ name:'', description:'', category:'ידע כללי', isPublic:true }); setScreen('create') }}
+                <button className="btn" onClick={()=>{ setCreateMeta({ name:'', description:'', category:'ידע כללי', isPublic:false }); setEditingQuizId(null); setScreen('create') }}
                   style={{background:'#46178f',color:'#fff',padding:'10px 18px'}}>+ חידון חדש</button>
               </div>
               <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(250px,1fr))',gap:12}}>
@@ -1434,8 +1477,8 @@ export default function App() {
                     <div style={{fontWeight:900,color:'#2a1a4a',fontSize:17,marginBottom:4}}>{q.name}</div>
                     <div style={{color:'#8a7aa8',fontSize:13,fontWeight:700,marginBottom:10}}>{q.count} שאלות{q.played ? ' · '+q.played+' משחקים' : ''}</div>
                     <div style={{display:'flex',gap:8}}>
-                      <button className="btn btn-ghost small" onClick={()=>{ setQuiz(q.questions||DEFAULT_QUIZ); setQuizTitle(q.name); setEditingLibraryId(q.id||null); setRole('host'); setScreen('host_edit') }} style={{color:'#46178f',borderColor:'#d8cdf0'}}>עריכה</button>
-                      <button className="btn btn-ghost small" onClick={()=>{ setQuiz(q.questions||DEFAULT_QUIZ); setQuizTitle(q.name); setEditingLibraryId(q.id||null); setRole('host'); setScreen('host_settings') }} style={{color:'#46178f',borderColor:'#d8cdf0'}}>הפעלה</button>
+                      <button className="btn btn-ghost small" onClick={()=>{ setEditingQuizId(q.id); setCreateMeta({name:q.name||'',description:q.description||'',category:q.category||'ידע כללי',isPublic:false}); setQuiz(q.questions||DEFAULT_QUIZ); setQuizTitle(q.name); setRole('host'); setScreen('host_edit') }} style={{color:'#46178f',borderColor:'#d8cdf0'}}>עריכה</button>
+                      <button className="btn btn-ghost small" onClick={()=>{ setEditingQuizId(q.id); setCreateMeta({name:q.name||'',description:q.description||'',category:q.category||'ידע כללי',isPublic:false}); setQuiz(q.questions||DEFAULT_QUIZ); setQuizTitle(q.name); setRole('host'); setScreen('host_settings') }} style={{color:'#46178f',borderColor:'#d8cdf0'}}>הפעלה</button>
                     </div>
                   </div>
                 ))}
@@ -1446,10 +1489,11 @@ export default function App() {
 
           {homeTab === 'discover' && (
             <>
-              <h2 style={{fontSize:'clamp(22px,3.4vw,32px)',fontWeight:900,color:'#2a1a4a',margin:'0 0 18px'}}>איזה נושא בא לך?</h2>
+              <h2 style={{fontSize:'clamp(22px,3.4vw,32px)',fontWeight:900,color:'#2a1a4a',margin:'0 0 8px'}}>בוחרים נושא ומתחילים לבנות</h2>
+              <p style={{margin:'0 0 18px',color:'#8a7aa8',fontWeight:700}}>אלה קיצורי דרך ליצירת חידון חדש, לא ספריית חידונים ציבורית.</p>
               <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(160px,1fr))',gap:12}}>
                 {[['🌍','ידע כללי','#46178f'],['⚛','מדע','#00a8ff'],['🏆','ספורט','#ffb800'],['♫','מוזיקה','#ff2d95'],['⌛','היסטוריה','#ff7a45'],['★','משחקים','#26890c']].map(([ic,label,col])=>(
-                  <button key={label} onClick={()=>{ setEditingLibraryId(null); setQuizTitle('חידון '+label); setRole('host'); setScreen('host_edit') }}
+                  <button key={label} onClick={()=>{ setEditingQuizId(null); setCreateMeta({name:'חידון '+label,description:'',category:label,isPublic:false}); setQuiz([{type:'classic',text:'',timeLimit:20,points:1000,options:[{text:'',correct:true},{text:'',correct:false},{text:'',correct:false},{text:'',correct:false}]}]); setQuizTitle('חידון '+label); setRole('host'); setScreen('host_edit') }}
                     style={{cursor:'pointer',border:'none',borderRadius:14,padding:'26px 14px',background:col,color:'#fff',fontWeight:900,fontSize:19,textAlign:'center'}}>
                     <div style={{fontSize:34,marginBottom:6}}>{ic}</div>{label}
                   </button>
@@ -1540,11 +1584,11 @@ export default function App() {
                 {['ידע כללי','מדע','ספורט','מוזיקה','היסטוריה','משחקים'].map(c=><option key={c} value={c}>{c}</option>)}
               </select>
             </div>
-            <label style={{display:'flex',alignItems:'center',gap:8,fontWeight:800,color:'#5a4a7a',margin:'10px 0 20px'}}>
-              <input type="checkbox" checked={createMeta.isPublic} onChange={e=>setCreateMeta(m=>({...m,isPublic:e.target.checked}))} /> ציבורי (יופיע בגילוי החידונים)
-            </label>
+            <div style={{display:'flex',alignItems:'flex-start',gap:9,fontWeight:750,color:'#bdb4dc',margin:'10px 0 20px',padding:'11px 13px',borderRadius:12,background:'rgba(155,123,255,.09)',border:'1px solid rgba(155,123,255,.2)',lineHeight:1.55}}>
+              <span aria-hidden="true">🔒</span><span>החידון נשמר כרגע באופן פרטי בדפדפן הזה. פרסום ושיתוף בספרייה ציבורית יופעלו רק אחרי שנוסיף הרשאות ובקרת פרסום.</span>
+            </div>
             <button className="btn" style={{width:'100%',background:'#46178f',color:'#fff',fontSize:20,padding:'14px 18px',borderRadius:8}}
-              onClick={()=>{ setEditingLibraryId(null); setQuizTitle(createMeta.name.trim() || 'החידון שלי'); setRole('host'); setScreen('host_edit') }}>
+              onClick={()=>{ setEditingQuizId(null); setQuiz([{type:'classic',text:'',timeLimit:20,points:1000,options:[{text:'',correct:true},{text:'',correct:false},{text:'',correct:false},{text:'',correct:false}]}]); setQuizTitle(createMeta.name.trim() || 'החידון שלי'); setRole('host'); setScreen('host_edit') }}>
               שמירה והמשך לשאלות
             </button>
           </div>
@@ -1565,11 +1609,11 @@ export default function App() {
           <h2 style={{fontSize:'clamp(20px,3vw,28px)',fontWeight:900,color:'#2a1a4a',margin:'0 0 14px'}}>איך תרצו לשחק?</h2>
           <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:12,marginBottom:26}}>
             {[['classic','🎯','רגיל','כולם נגד כולם','#46178f'],['team','👥','קבוצות','ניקוד משותף','#00a8ff'],['escape','🗝️','חדר בריחה','פותחים מנעולים עם תשובות','#8b5cf6'],['practice','🧘','אימון אישי','בקצב שלך','#26890c'],['fast','⚡','אתגר מהיר','שאלות קצרות','#ff2d95']].map(([k,ic,t,sub,col])=>(
-              <button key={k} onClick={()=>{ if(k==='fast'){ setGameMode('classic'); setQuiz(qs=>qs.map(q=>({...q,timeLimit:10}))) } else if(k==='practice'){ setGameMode('practice') } else setGameMode(k) }}
+              <button key={k} disabled={k==='practice'} title={k==='practice'?'מצב תרגול אישי יתווסף בגרסה הבאה':''} onClick={()=>{ if(k==='fast'){ setGameMode('fast'); setQuiz(qs=>qs.map(q=>({...q,timeLimit:10}))) } else if(k==='practice'){ setGameMode('practice') } else setGameMode(k) }}
                 style={{cursor:'pointer',borderRadius:14,padding:'20px 14px',textAlign:'center',fontWeight:900,color:'#fff',background: (gameMode===k || (k==='fast' && false)) ? col : '#b9aed1', border:'none', boxShadow: (gameMode===k)?'0 0 0 4px rgba(70,23,143,0.25)':'none', transition:'all .15s'}}>
                 <div style={{fontSize:30,marginBottom:6}}>{ic}</div>
                 <div style={{fontSize:18}}>{t}</div>
-                <div style={{opacity:0.85,fontSize:13,fontWeight:700}}>{sub}</div>
+                <div style={{opacity:0.85,fontSize:13,fontWeight:700}}>{k==='practice'?'מצב תרגול ייעודי · בקרוב':sub}</div>
               </button>
             ))}
           </div>
@@ -1730,8 +1774,7 @@ export default function App() {
             <div className="row">
               <button className="btn btn-ghost small" onClick={goHome}>חזרה</button>
               <button className="btn small" onClick={openQuizImport} style={{background:'linear-gradient(135deg,#6d28d9,#c026d3)',color:'#fff',border:0}}>📥 ייבוא חידון</button>
-              <button className="btn small" onClick={saveQuizToLibrary} style={{background:'linear-gradient(135deg,#0f766e,#16a34a)',color:'#fff',border:0}}>💾 שמור לספרייה</button>
-              <button className="btn btn-lime" onClick={()=>setScreen('host_settings')}>🚀 צור חדר</button>
+              <button className="btn btn-lime" onClick={()=>{ if(saveCurrentQuizToLibrary()) setScreen('host_settings') }}>🚀 צור חדר</button>
             </div>
           </div>
           <div className="card" style={{marginBottom:18}}>
@@ -1742,10 +1785,11 @@ export default function App() {
             <div className="row" style={{gap:16, flexWrap:'wrap'}}>
               <div className="field" style={{minWidth:180}}>
                 <label>מצב משחק</label>
-                <select className="input" value={gameMode} onChange={e=>setGameMode(e.target.value)}>
+                <select className="input" value={gameMode} onChange={e=>{ const next=e.target.value; setGameMode(next); if(next==='fast') setQuiz(qs=>qs.map(q=>({...q,timeLimit:10}))) }}>
                   <option value="classic">קלאסי</option>
                   <option value="team">קבוצות</option>
                   <option value="escape">🗝️ חדר בריחה</option>
+                  <option value="fast">⚡ אתגר מהיר · 10 שניות</option>
                 </select>
               </div>
               {gameMode==='team' && <div className="field" style={{minWidth:140}}>
@@ -1822,7 +1866,7 @@ export default function App() {
               <button className="btn btn-purple" onClick={addQuestion}>+ שאלה רגילה</button>
               <button className="btn" onClick={addCourtroomQuestion} style={{background:'linear-gradient(135deg,#7b3bd1,#e28b30)',color:'#fff'}}>⚖️ + שאלת בית משפט</button>
             </div>
-            <button className="btn btn-lime" onClick={()=>setScreen('host_settings')}>🚀 צור חדר</button>
+            <button className="btn btn-lime" onClick={()=>{ if(saveCurrentQuizToLibrary()) setScreen('host_settings') }}>🚀 צור חדר</button>
           </div>
           {error && <div className="error" style={{marginTop:14}}>{error}</div>}
         </div>
@@ -1924,13 +1968,17 @@ export default function App() {
       {activeEvent && <EffectLayers event={activeEvent} reducedMotion={reducedMotion} />}
       {activeEvent && <EventOverlay event={activeEvent} reducedMotion={reducedMotion} compact={compactComboEvent && (screen === 'host_question' || screen === 'player_question' || screen === 'player_wait')} />}
       {debugMode && <DebugPanel onFire={(type)=>{ const e=makeEvent(type,{playerId:'debug',streak:type.includes('10')?10:type.includes('7')?7:type.includes('5')?5:type.includes('3')?3:2,score:1234,index:0,name:'בדיקה'}); enqueueEvent(e); sfxEvent(type); }} />}
-      <div style={{minHeight:'100dvh',display:'flex',flexDirection:'column',position:'relative',zIndex:2}}>
-        <div style={{background:'#fff',color:'#1a1030',padding:'18px 24px',textAlign:'center',fontSize:'clamp(22px,3.2vw,42px)',fontWeight:900,boxShadow:'0 2px 8px rgba(0,0,0,0.2)'}}>
+      <div className="qp-cinema-stage" style={{minHeight:'100dvh',display:'flex',flexDirection:'column',position:'relative',zIndex:2}}>
+        <div className="qp-question-hero" style={{background:'#fff',color:'#1a1030',padding:'18px 24px',textAlign:'center',fontSize:'clamp(22px,3.2vw,42px)',fontWeight:900,boxShadow:'0 2px 8px rgba(0,0,0,0.2)'}}>
           {question.mode === 'escape' && <div style={{fontSize:14,color:'#7541b8',fontWeight:1000,marginBottom:5}}>{question.type === 'courtroom' ? '⚖️ הפוגת בית משפט בדרך לאוצר' : `🗝️ חדר בריחה · מנעול ${question.lockIndex || 1} מתוך ${question.totalLocks || question.total}`}</div>}
           {question.text}
+          <div className="qp-question-progress" aria-label={`שאלה ${question.index + 1} מתוך ${question.total}`}>
+            <span>שאלה {question.index + 1} / {question.total}</span>
+            <div><i style={{width:`${Math.max(0,Math.min(100,((question.index + 1) / Math.max(1, question.total)) * 100))}%`}} /></div>
+          </div>
         </div>
 
-        <div style={{flex:1,display:'flex',alignItems:'center',justifyContent:'space-between',padding:'18px 28px',gap:16,flexWrap:'wrap'}}>
+        <div className="qp-question-meta-grid" style={{flex:1,display:'flex',alignItems:'center',justifyContent:'space-between',padding:'18px 28px',gap:16,flexWrap:'wrap'}}>
           <div style={{position:'relative'}}>
             <div className={`timer-ring ${hostTimeLeft<=5?'danger':''}`} style={{width:110,height:110,fontSize:42}}>{hostTimeLeft}</div>
           </div>
@@ -1943,15 +1991,15 @@ export default function App() {
             <div style={{marginTop:10,fontSize:16,color:'rgba(255,255,255,0.7)'}}>מתוך {answerCount.total}</div>
           </div>
         </div>
-        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10,padding:'0 14px 14px'}}>
+        <div className="qp-question-answer-grid" style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10,padding:'0 14px 14px'}}>
           {question.options.map((o,i)=>(
-            <div className={`answer-btn c${i}`} key={i} style={{borderRadius:6,minHeight:96,display:'flex',alignItems:'center',gap:16,padding:'18px 20px',boxShadow:'0 4px 0 rgba(0,0,0,0.2)'}}>
+            <div className={`answer-btn qp-question-answer c${i}`} key={i} style={{borderRadius:6,minHeight:96,display:'flex',alignItems:'center',gap:16,padding:'18px 20px',boxShadow:'0 4px 0 rgba(0,0,0,0.2)'}}>
               <span className="shape" style={{fontSize:34}}>{SHAPES[i]}</span>
               <span style={{fontSize:'clamp(18px,2.2vw,30px)',fontWeight:800}}>{o.text}</span>
             </div>
           ))}
         </div>
-        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'8px 18px 14px',color:'rgba(255,255,255,0.85)',fontWeight:700}}>
+        <div className="qp-question-footer" style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'8px 18px 14px',color:'rgba(255,255,255,0.85)',fontWeight:700}}>
           <div>PIN: <b style={{color:'#ffe600',fontSize:22}}>{pin}</b></div>
           <div>שאלה {question.index+1} / {question.total}</div>
           <FullscreenButton compact />
@@ -2235,8 +2283,8 @@ export default function App() {
       {questionIntro && <QuestionIntro intro={questionIntro} brand="QUIZPOP" compact />}
       {activeEvent && <EffectLayers event={activeEvent} reducedMotion={reducedMotion} />}
       {activeEvent && <EventOverlay event={activeEvent} reducedMotion={reducedMotion} compact={compactComboEvent && (screen === 'host_question' || screen === 'player_question' || screen === 'player_wait')} />}
-      <div style={{minHeight:'100dvh',display:'flex',flexDirection:'column',padding:10,position:'relative',zIndex:2}}>
-        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'6px 4px 10px'}}>
+      <div className="qp-player-question-stage" style={{minHeight:'100dvh',display:'flex',flexDirection:'column',padding:10,position:'relative',zIndex:2}}>
+        <div className="qp-player-question-top" style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'6px 4px 10px'}}>
           <div style={{fontWeight:900,fontSize:18,color:'#fff',background:'rgba(0,0,0,0.25)',padding:'8px 12px',borderRadius:8}}>{playerQuestion.index+1} / {playerQuestion.total}</div>
           <div style={{display:'flex',flexDirection:'column',alignItems:'center',gap:4,flexShrink:0}}>
             <div className={`timer-ring ${playerTimeLeft<=5?'danger':''}`} style={{width:74,height:74}}>{playerTimeLeft}</div>
@@ -2253,15 +2301,16 @@ export default function App() {
         {bonusOffer && <BonusPanel offer={bonusOffer} onChoose={chooseBonus} avatar={avatarEmoji} compact />}
         {playerQuestion.mode === 'escape' && <div style={{textAlign:'center',color:'#ffe66d',fontWeight:1000,fontSize:14,margin:'3px 0 8px'}}>{playerQuestion.type === 'courtroom' ? '⚖️ הפוגת בית משפט בדרך לאוצר' : `🗝️ חדר בריחה · מנעול ${playerQuestion.lockIndex || 1} מתוך ${playerQuestion.totalLocks || playerQuestion.total}`}</div>}
         {playerQuestion.showQuestion && playerQuestion.text && (
-          <div style={{background:'#fff',color:'#241039',borderRadius:14,padding:'clamp(12px,2.5vw,22px)',margin:'0 2px 12px',boxShadow:'0 5px 0 rgba(0,0,0,.22)',textAlign:'center',flexShrink:0}}>
+          <div className="qp-player-question-card" style={{background:'#fff',color:'#241039',borderRadius:14,padding:'clamp(12px,2.5vw,22px)',margin:'0 2px 12px',boxShadow:'0 5px 0 rgba(0,0,0,.22)',textAlign:'center',flexShrink:0}}>
             <div style={{fontSize:11,fontWeight:900,letterSpacing:1,color:'#7652a5',marginBottom:5}}>השאלה</div>
             <div style={{fontSize:'clamp(19px,4vw,30px)',fontWeight:900,lineHeight:1.3}}>{playerQuestion.text}</div>
             {playerQuestion.imageUrl && <img src={playerQuestion.imageUrl} alt="תמונה לשאלה" style={{display:'block',maxWidth:'100%',maxHeight:150,objectFit:'contain',margin:'10px auto 0',borderRadius:10}} />}
           </div>
         )}
-        <div style={{flex:1,display:'grid',gridTemplateColumns:'1fr 1fr',gridTemplateRows:'1fr 1fr',gap:10,minHeight:playerQuestion.showQuestion ? 250 : 0}}>
+        <div className="qp-player-question-progress" aria-label={`שאלה ${playerQuestion.index + 1} מתוך ${playerQuestion.total}`}><span>התקדמות במשחק</span><div><i style={{width:`${Math.max(0,Math.min(100,((playerQuestion.index + 1) / Math.max(1, playerQuestion.total)) * 100))}%`}} /></div></div>
+        <div className="qp-player-answer-grid" role="group" aria-label="אפשרויות תשובה" style={{flex:1,display:'grid',gridTemplateColumns:'1fr 1fr',gridTemplateRows:'1fr 1fr',gap:10,minHeight:playerQuestion.showQuestion ? 250 : 0}}>
           {playerQuestion.options.map((o,i)=>(
-            <button key={i} className={`player-answer-btn c${i}`} onClick={()=>answer(i)} disabled={answered || answerLockRef.current}
+            <button key={i} className={`player-answer-btn c${i}`} aria-label={`תשובה ${i + 1}: ${o.text || SHAPES[i]}`} aria-pressed={picked === i} onClick={()=>answer(i)} disabled={answered || answerLockRef.current}
               style={{borderRadius:8,minHeight:playerQuestion.showQuestion?'112px':'30vh',display:'flex',flexDirection:playerQuestion.showQuestion?'column':'row',gap:playerQuestion.showQuestion?8:0,alignItems:'center',justifyContent:'center',padding:playerQuestion.showQuestion?'12px 10px':0,border:'none',cursor:answered?'wait':'pointer',opacity:answered?0.65:1,boxShadow:'0 4px 0 rgba(0,0,0,0.25)'}}>
               <span style={{fontSize:playerQuestion.showQuestion?'clamp(28px,6vw,48px)':'clamp(52px,10vw,110px)',lineHeight:1,filter:'drop-shadow(0 3px 2px rgba(0,0,0,0.3))',color:'#fff'}}>{SHAPES[i]}</span>
               {playerQuestion.showQuestion && <span style={{fontSize:'clamp(14px,3.2vw,20px)',fontWeight:900,color:'#fff',lineHeight:1.2,overflowWrap:'anywhere'}}>{o.text}</span>}
@@ -2548,14 +2597,24 @@ export function BonusPanel({ offer, onChoose, avatar, compact = false }) {
 }
 
 function AudioMixer({ fxOn, musicOn, fxVol, musicVol, setFxOn, setMusicOn, setFxVol, setMusicVol, reducedMotion, setReducedMotion }) {
+  const [expanded, setExpanded] = useState(false)
   return (
-    <div style={{position:'fixed',right:10,bottom:10,zIndex:9998,background:'rgba(0,0,0,0.62)',padding:'10px 12px',borderRadius:12,border:'1px solid rgba(255,255,255,0.18)',backdropFilter:'blur(8px)',minWidth:220}}>
-      <div style={{fontWeight:800,marginBottom:6,color:'#ffe600',fontSize:12}}>מערבל צליל</div>
-      <label style={{display:'flex',alignItems:'center',gap:8,fontSize:12,marginBottom:6}}><input type='checkbox' checked={fxOn} onChange={e=>setFxOn(e.target.checked)} /> אפקטים (FX)</label>
-      <input type='range' min='0' max='1' step='0.05' value={fxVol} onChange={e=>setFxVol(Number(e.target.value))} style={{width:'100%'}} />
-      <label style={{display:'flex',alignItems:'center',gap:8,fontSize:12,margin:'8px 0 6px'}}><input type='checkbox' checked={musicOn} onChange={e=>setMusicOn(e.target.checked)} /> מוזיקה</label>
-      <input type='range' min='0' max='1' step='0.05' value={musicVol} onChange={e=>setMusicVol(Number(e.target.value))} style={{width:'100%'}} />
-      <label style={{display:'flex',alignItems:'center',gap:8,fontSize:12,marginTop:8}}><input type='checkbox' checked={reducedMotion} onChange={e=>setReducedMotion(e.target.checked)} /> הפחת תנועה/הבהובים</label>
+    <div className={`qp-audio-mixer${expanded ? ' is-open' : ''}`} dir="rtl">
+      <button className="qp-audio-toggle" type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
+        <span className="qp-audio-toggle-icon">♫</span>
+        <span>בקרת מופע</span>
+        <span className="qp-audio-toggle-state">{expanded ? '−' : '+'}</span>
+      </button>
+      {expanded && (
+        <div className="qp-audio-panel">
+          <div className="qp-audio-panel-head"><b>הגדרות חוויה</b><button type="button" onClick={() => setExpanded(false)} aria-label="סגירה">×</button></div>
+          <label><input type="checkbox" checked={fxOn} onChange={e=>setFxOn(e.target.checked)} /> אפקטים קוליים</label>
+          <div className="qp-audio-slider"><span>עוצמת אפקטים</span><input aria-label="עוצמת אפקטים" type="range" min="0" max="1" step="0.05" value={fxVol} onChange={e=>setFxVol(Number(e.target.value))} /></div>
+          <label><input type="checkbox" checked={musicOn} onChange={e=>setMusicOn(e.target.checked)} /> מוזיקת רקע</label>
+          <div className="qp-audio-slider"><span>עוצמת מוזיקה</span><input aria-label="עוצמת מוזיקה" type="range" min="0" max="1" step="0.05" value={musicVol} onChange={e=>setMusicVol(Number(e.target.value))} /></div>
+          <label><input type="checkbox" checked={reducedMotion} onChange={e=>setReducedMotion(e.target.checked)} /> הפחתת תנועה והבהובים</label>
+        </div>
+      )}
     </div>
   )
 }
