@@ -12,6 +12,7 @@ const { calcPoints, createComboMilestonePayload, normalizePin, shouldShowLeaderb
 const { getInstanceId } = require('./build-info');
 const { resolveCourtroomVotes, redactCourtroomReveal } = require('./courtroom-utils');
 const { pickBotIdentities, chooseBotAnswer, chooseBotVote, MAX_ROOM_PLAYERS } = require('./bot-players');
+const { normalizeReactionEmoji, canSendReaction } = require('./reaction-utils');
 
 const app = express();
 const START_PORT = Number(process.env.PORT || 3001);
@@ -504,8 +505,9 @@ function finishCourtroomQuestion(game) {
       // same warp for that participant, and more votes pick a stronger variant.
       [funnyStyle, funnyPhoto] = variants[Math.min(variants.length - 1, Math.max(0, accusationLevel - 1))];
     } else {
-      // Variants are required for an actual face effect. If none are ready,
-      // keep the portrait unchanged rather than pretending a CSS filter is a real warp.
+      // The meme variants may still be cooking on a slow phone. Show the
+      // consented portrait anyway so the client can warp it with CSS instead
+      // of falling back to a plain emoji.
       photo = sanitizeOriginalPortrait(target.avatarPhoto);
     }
   }
@@ -703,6 +705,28 @@ io.on('connection', (socket) => {
 
     emitLobby(game);
     reply({ ok: true, added: created.length, bots: created.map(player => ({ id: player.id, name: player.name, avatar: player.avatar })) });
+  });
+
+  // Lightweight live reactions: players can hype the room without changing
+  // scores or game state. The server validates room membership and throttles
+  // each socket so a single phone cannot flood the host display.
+  socket.on('player_reaction', (payload = {}) => {
+    // Ignore malformed client payloads instead of letting destructuring a null
+    // value throw inside the Socket.IO event callback.
+    const { emoji } = payload && typeof payload === 'object' ? payload : {};
+    const { pin, role, playerId } = socket.data || {};
+    if (role !== 'player' || !pin || !playerId) return;
+    const game = games.get(pin);
+    if (!game || !game.hostSocketId) return;
+    const player = game.players[playerId];
+    if (!player || player.socketId !== socket.id || player.connected === false || player.isBot) return;
+    const reaction = normalizeReactionEmoji(emoji);
+    const now = Date.now();
+    if (!reaction || !canSendReaction(socket.data.lastReactionAt, now)) return;
+    socket.data.lastReactionAt = now;
+    io.to(game.hostSocketId).emit('player_reaction', {
+      id: uuidv4(), emoji: reaction, name: String(player.name || 'שחקן').slice(0, 24), playerId, at: now,
+    });
   });
 
   // Used only by the launcher's local-to-public Socket.IO canary test.

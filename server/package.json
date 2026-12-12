@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --check index.js && node --check db.js && node --check game-utils.js && node --check build-info.js && node --check courtroom-utils.js && node --check bot-players.js && node ../tests/game-utils.test.cjs && node ../tests/game-scoring.test.mjs && node ../tests/courtroom.test.cjs && node ../tests/bot-players.test.cjs",
+    "test": "node --check index.js && node --check db.js && node --check game-utils.js && node --check build-info.js && node --check courtroom-utils.js && node --check bot-players.js && node --check reaction-utils.js && node ../tests/game-utils.test.cjs && node ../tests/game-scoring.test.mjs && node ../tests/courtroom.test.cjs && node ../tests/bot-players.test.cjs && node ../tests/reaction-utils.test.cjs",
     "start": "node index.js"
   },
   "keywords": [],

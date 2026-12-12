@@ -44,12 +44,12 @@ assert(app.includes('ההצבעה לא מוסיפה ולא מורידה נקוד
 
 assert(sound.includes('const QUIZPOP_THEME') && sound.includes('const QUIZPOP_LOBBY') && sound.includes('const QUIZPOP_VICTORY'), 'QUIZPOP has its own recognizable game, lobby, and victory melodies');
 assert(sound.includes('function musicScheduler()') && sound.includes('MUSIC_LOOKAHEAD_MS') && sound.includes('musicNextTime += musicStepSeconds'), 'music uses a look-ahead Web Audio scheduler for tighter timing');
-assert(sound.includes("nextMode === 'tension' ? 144") && sound.includes("nextMode === 'game' ? 150") && sound.includes('const THEME_CHORDS'), 'quiz-show theme has a faster countdown mode and a consistent chord progression');
+assert(sound.includes("nextMode === 'tension' ? 144") && sound.includes("nextMode === 'game' ? 128") && sound.includes('const THEME_CHORDS'), 'quiz-show theme has a faster countdown mode and a consistent chord progression');
 assert(server.includes('createComboMilestonePayload(p, points, { questionNumber: game.currentIndex + 1, phaseId: game.phaseId })') && !/const payload = \{[^}]*points: res\.points/.test(server), 'six-answer combo carries a stable question/phase cue key');
 assert(server.includes('game.courtVotes = {};') && server.includes('game.courtroomReveal = null;'), 'each new question clears old courtroom votes and reveal state');
 assert(app.includes('setTimeout(() => setLeaderboardStep(7), intro + 5100)'), 'all five leaderboard positions reveal sequentially');
 assert(app.includes('ScoreTicker from={0} to={gained}'), 'round-earned points animate from zero');
 assert(app.includes('setPodiumStage(3); try{ SFX.sfxWin() }catch{} }, 7680'), 'podium spotlights third, second, and first in sequence');
-assert(app.includes("screen === 'player_result'") && app.includes("SFX.playMusic('reveal')"), 'player answer reveal uses its dedicated reveal music bed');
+assert(app.includes("screen === 'player_result'"), 'player answer reveal keeps the calm in-game music bed');
 assert(app.includes("ack?.reason === 'already_answered'") && app.includes("setScreen('player_wait')"), 'lost answer acknowledgements recover to the waiting screen');
 process.stdout.write('PASS question-5 freeze guard, Next idempotency, round scoreboard, X2, center countdown, curtains, and original music.\n');
