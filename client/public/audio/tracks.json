@@ -1,0 +1,58 @@
+[
+  {
+    "name": "lobby",
+    "asset": "/audio/lobby.mp3",
+    "seconds": 19.2,
+    "samples": 846720,
+    "bpm": 100,
+    "bars": 8
+  },
+  {
+    "name": "game",
+    "asset": "/audio/game.mp3",
+    "seconds": 12.8,
+    "samples": 564480,
+    "bpm": 150,
+    "bars": 8
+  },
+  {
+    "name": "tension",
+    "asset": "/audio/tension.mp3",
+    "seconds": 5.0,
+    "samples": 220500,
+    "bpm": 144,
+    "bars": 3
+  },
+  {
+    "name": "victory",
+    "asset": "/audio/victory.mp3",
+    "seconds": 14.545,
+    "samples": 641455,
+    "bpm": 132,
+    "bars": 8
+  },
+  {
+    "name": "event",
+    "asset": "/audio/event.mp3",
+    "seconds": 5.926,
+    "samples": 261333,
+    "bpm": 162,
+    "bars": 4
+  },
+  {
+    "name": "leaderboard",
+    "asset": "/audio/leaderboard.mp3",
+    "seconds": 17.778,
+    "samples": 784000,
+    "bpm": 108,
+    "bars": 8
+  },
+  {
+    "name": "reveal",
+    "asset": "/audio/reveal.mp3",
+    "seconds": 12.0,
+    "samples": 529200,
+    "bpm": 160,
+    "bars": 8
+  }
+]

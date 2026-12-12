@@ -1,0 +1,12 @@
+# Render Free web service (no credit card required).
+# Socket.IO needs a long-lived process, which is exactly what a Render web
+# service is - unlike Vercel/Netlify static hosting.
+services:
+  - type: web
+    name: quizpop
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm run build:deploy
+    startCommand: node server/index.js
+    healthCheckPath: /api/health

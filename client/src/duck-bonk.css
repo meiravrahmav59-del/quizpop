@@ -1,0 +1,454 @@
+.duck-bonk-frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: radial-gradient(circle at 50% 45%, #fff7c9 0%, #ffd96a 43%, #f29b35 100%);
+  border-radius: inherit;
+  contain: paint;
+}
+.duck-bonk-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  user-select: none;
+  transition: opacity .18s ease, transform .32s cubic-bezier(.16,1,.3,1), filter .2s ease;
+}
+.duck-bonk-photo.original { z-index: 1; opacity: 1; }
+.duck-bonk-photo.original.is-hidden { opacity: 0; transform: scale(1.12) rotate(3deg); }
+.duck-bonk-photo.funny { z-index: 2; opacity: 0; transform: scale(.78) rotate(-7deg); filter: saturate(1.2); }
+.duck-bonk-photo.funny.is-visible { opacity: 1; transform: scale(1) rotate(0); filter: saturate(1.22) contrast(1.04); }
+.duck-bonk-photo.funny.is-hidden { opacity: 0; }
+.duck-bonk-fallback {
+  position: relative;
+  z-index: 1;
+  font-size: clamp(42px, 8vw, 110px);
+  line-height: 1;
+  filter: drop-shadow(0 9px 8px rgba(35,12,58,.25));
+  transition: transform .35s cubic-bezier(.16,1,.3,1);
+}
+.duck-bonk-fallback.is-silly { transform: rotate(-12deg) scale(1.3, .82); }
+.duck-bonk-secret-shade {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  background: radial-gradient(circle, rgba(37,10,63,.52), rgba(22,6,44,.9));
+  transition: opacity .15s ease;
+}
+.duck-bonk-frame.is-revealed .duck-bonk-secret-shade { opacity: 0; }
+.duck-bonk-mascot {
+  position: absolute;
+  z-index: 6;
+  left: -35%;
+  bottom: -7%;
+  width: 74%;
+  height: 94%;
+  overflow: visible;
+  filter: drop-shadow(0 7px 5px rgba(0,0,0,.24));
+  transform-origin: 55% 90%;
+}
+.duck-bonk-body { transform-box: view-box; transform-origin: 42% 76%; }
+.duck-bonk-hammer { transform-box: view-box; transform-origin: 79% 58%; opacity:0; transform:translate(28px,18px) rotate(-96deg); }
+.duck-bonk-frame.is-playing .duck-bonk-mascot {
+  animation: db-duck-walk var(--db-walk-duration, .62s) cubic-bezier(.2,.85,.25,1) forwards;
+}
+.duck-bonk-frame.is-playing .duck-bonk-body {
+  animation: db-duck-bob .19s ease-in-out infinite alternate;
+}
+.duck-bonk-frame.is-playing .duck-bonk-hammer {
+  animation: db-hammer-swing var(--db-hammer-duration, .34s) var(--db-hammer-delay, .3s) cubic-bezier(.2,.8,.25,1) forwards;
+}
+.duck-bonk-frame.is-impact { animation: none; }
+.duck-bonk-stars {
+  position: absolute;
+  z-index: 7;
+  top: 4%;
+  left: 42%;
+  font-size: clamp(22px, 4vw, 48px);
+  opacity: 0;
+  transform: scale(.25) rotate(-20deg);
+  pointer-events: none;
+}
+.duck-bonk-frame.is-impact .duck-bonk-stars,
+.duck-bonk-frame.is-revealed .duck-bonk-stars { animation: db-stars-pop .5s ease-out both; }
+.duck-bonk-word {
+  position: absolute;
+  z-index: 8;
+  top: 10%;
+  right: 5%;
+  padding: .12em .36em .18em;
+  border: 3px solid #fff;
+  border-radius: 13px 13px 13px 3px;
+  background: #ffdf49;
+  color: #4a1c59;
+  font-size: clamp(12px, 2.4vw, 24px);
+  font-weight: 1000;
+  text-shadow: 0 1px #fff;
+  box-shadow: 0 4px 0 #bd7b22, 0 7px 14px rgba(0,0,0,.25);
+  opacity: 0;
+  transform: scale(.25) rotate(10deg);
+  pointer-events: none;
+}
+.duck-bonk-frame.is-impact .duck-bonk-word,
+.duck-bonk-frame.is-revealed .duck-bonk-word { animation: db-word-pop .54s cubic-bezier(.16,1,.3,1) both; }
+
+/* ------------------------------------------------------------------ */
+/* Cinematic courtroom staging: a spotlight stage, a portrait in the    */
+/* witness chair, and a duck tapping a springy cushion beside the chair. */
+/* ------------------------------------------------------------------ */
+.duck-bonk-cinematic {
+  background:
+    radial-gradient(ellipse 60% 40% at 50% 12%, rgba(255,238,170,.22), transparent 70%),
+    radial-gradient(circle at 50% 42%, #563a84 0%, #2f1b52 48%, #150a26 100%);
+}
+.duck-bonk-cinematic::after {
+  content: "";
+  position: absolute;
+  z-index: 9;
+  inset: 0;
+  box-shadow: inset 0 0 46px 12px rgba(8,3,18,.55);
+  pointer-events: none;
+  border-radius: inherit;
+}
+.duck-bonk-spotlight {
+  position: absolute;
+  z-index: 0;
+  left: 0;
+  right: 0;
+  top: -8%;
+  height: 92%;
+  background: linear-gradient(180deg, rgba(255,238,160,.34), rgba(255,238,160,.05) 62%, transparent);
+  clip-path: polygon(43% 0, 57% 0, 92% 100%, 8% 100%);
+  filter: blur(2px);
+  pointer-events: none;
+}
+.duck-bonk-cinematic .duck-bonk-photo {
+  inset: auto;
+  top: 7%;
+  left: 27%;
+  width: 46%;
+  height: 57%;
+  object-fit: cover;
+  border: 4px solid #fff;
+  border-radius: 18px;
+  background: #1c1030;
+  box-shadow: 0 14px 26px rgba(0,0,0,.45), 0 0 0 5px rgba(255,214,90,.22), 0 0 26px rgba(255,214,90,.3);
+  transition: opacity .22s ease, transform .46s cubic-bezier(.18,1.7,.32,1), scale .4s cubic-bezier(.16,1,.3,1), rotate .4s cubic-bezier(.16,1,.3,1), filter .3s ease, border-radius .4s ease;
+}
+.duck-bonk-cinematic .duck-bonk-photo.funny { transform: scale(.3) rotate(-18deg); filter: saturate(1.35) contrast(1.08); }
+.duck-bonk-cinematic .duck-bonk-photo.funny.is-visible { transform: scale(1) rotate(0); filter: saturate(1.24) contrast(1.06); }
+.duck-bonk-cinematic .duck-bonk-photo.funny.is-hidden { opacity: 0; }
+.duck-bonk-cinematic.is-revealed .duck-bonk-photo.funny.is-visible {
+  box-shadow: 0 0 0 4px #ffe066, 0 0 30px rgba(255,224,102,.8), 0 14px 26px rgba(0,0,0,.45);
+}
+.duck-bonk-cinematic .duck-bonk-fallback {
+  position: absolute;
+  z-index: 1;
+  top: 7%;
+  left: 27%;
+  width: 46%;
+  height: 57%;
+  display: grid;
+  place-items: center;
+  font-size: clamp(54px, 11vw, 132px);
+  border: 4px solid #fff;
+  border-radius: 18px;
+  background: radial-gradient(circle at 50% 40%, #fff6cf, #ffcf5e);
+  box-shadow: 0 14px 26px rgba(0,0,0,.45), 0 0 0 5px rgba(255,214,90,.22);
+  transition: transform .4s cubic-bezier(.16,1,.3,1), scale .4s cubic-bezier(.16,1,.3,1), rotate .4s cubic-bezier(.16,1,.3,1), filter .3s ease, border-radius .4s ease;
+}
+.duck-bonk-stand {
+  position: absolute;
+  z-index: 0;
+  left: 34%;
+  width: 32%;
+  top: 58%;
+  height: 28%;
+  border-radius: 18px 18px 9px 9px;
+  background: linear-gradient(90deg, transparent 0 13%, #6d371a 13% 22%, transparent 22% 78%, #6d371a 78% 87%, transparent 87%), linear-gradient(180deg, #a8612e 0%, #713b1e 60%, #4c2616 100%);
+  box-shadow: 0 12px 22px rgba(0,0,0,.35), inset 0 2px 0 rgba(255,255,255,.24);
+}
+.duck-bonk-stand::before {
+  content: ""; position:absolute; left:16%; right:16%; top:-42%; height:52%;
+  border:5px solid #e3a86b; border-bottom:0; border-radius:24px 24px 5px 5px;
+  background:linear-gradient(145deg,#9a572c,#63351d); box-shadow:0 4px 14px rgba(0,0,0,.34);
+}
+.duck-bonk-stand::after {
+  content: ""; position:absolute; left:-9%; right:-9%; top:14%; height:17%;
+  border-radius:12px; background:linear-gradient(180deg,#d18a4a,#925024);
+  box-shadow:0 5px 9px rgba(0,0,0,.32), inset 0 2px 0 rgba(255,255,255,.24);
+}
+.duck-bonk-cinematic .duck-bonk-mascot {
+  left: -65%;
+  bottom: -2%;
+  width: 75%;
+  height: 86%;
+  filter: drop-shadow(0 10px 8px rgba(0,0,0,.38));
+}
+.duck-bonk-cinematic .duck-bonk-secret-shade {
+  inset: auto;
+  top: 7%;
+  left: 27%;
+  width: 46%;
+  height: 57%;
+  border-radius: 18px;
+  background: radial-gradient(circle, rgba(37,10,63,.38), rgba(22,6,44,.82));
+}
+.duck-bonk-cinematic .duck-bonk-stars {
+  top: 6%;
+  left: 38%;
+  font-size: clamp(26px, 5vw, 58px);
+}
+.duck-bonk-cinematic .duck-bonk-word {
+  top: 11%;
+  right: 3%;
+  font-size: clamp(13px, 2.6vw, 27px);
+}
+.duck-bonk-cushion {
+  position: absolute;
+  z-index: 4;
+  left: 34%;
+  bottom: 18%;
+  width: 14%;
+  height: 8%;
+  display: grid;
+  place-items: center;
+  border: 3px solid rgba(255,255,255,.9);
+  border-radius: 48% 48% 42% 42%;
+  background: radial-gradient(ellipse at 50% 28%, #fff1c7 0%, #ffc5e3 45%, #d96ea9 100%);
+  box-shadow: 0 8px 18px rgba(0,0,0,.32), inset 0 -5px 0 rgba(132,42,104,.16), 0 0 18px rgba(255,195,226,.35);
+  transform-origin: 50% 90%;
+}
+.duck-bonk-cushion span { color:#51204f; font-size:clamp(9px,1.1vw,14px); font-weight:1000; text-shadow:0 1px #fff; opacity:.86; }
+.duck-bonk-cinematic.is-impact .duck-bonk-cushion { animation: db-cushion-bounce .38s cubic-bezier(.2,.8,.2,1) both; }
+.duck-bonk-impact-ring {
+  position: absolute;
+  z-index: 5;
+  left: 32%;
+  top: 66%;
+  width: 18%;
+  height: 14%;
+  border: 5px solid #fff;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: 0 0 18px rgba(255,240,150,.85), inset 0 0 18px rgba(255,240,150,.6);
+}
+.duck-bonk-cinematic.is-bonked .duck-bonk-impact-ring { animation: db-impact-ring .55s ease-out both; }
+.duck-bonk-cinematic.is-revealed .duck-bonk-fallback { animation: db-face-jelly .62s cubic-bezier(.22,1,.36,1) both; }
+/* The duck taps the cushion beside the chair, then waddles aside for the magical portrait reveal. */
+.duck-bonk-cinematic.is-playing .duck-bonk-mascot { animation-name: db-duck-walk-cinematic; }
+.duck-bonk-cinematic.is-revealed .duck-bonk-mascot { animation: db-duck-recoil .5s cubic-bezier(.2,.85,.3,1) forwards; }
+
+/* Comic fallback warps: they use the individual scale/rotate properties so
+   they compose with the bonk animation instead of fighting it. */
+.duck-warp-a { scale: 1.16 .84; rotate: -8deg; filter: hue-rotate(30deg) saturate(2.1) contrast(1.2); }
+.duck-warp-b { scale: .86 1.18; rotate: 7deg; filter: hue-rotate(255deg) saturate(2.3); }
+.duck-warp-c { scale: 1.24 .78; rotate: 3deg; border-radius: 50% 30% 50% 30% / 40% 60% 40% 60%; filter: saturate(2.4) contrast(1.15); }
+.duck-warp-d { scale: .92 1.22; rotate: -5deg; filter: hue-rotate(140deg) saturate(1.9) contrast(1.3); }
+.duck-warp-e { scale: 1.1 1.1; rotate: 9deg; filter: hue-rotate(320deg) saturate(2.6) blur(.4px); }
+.duck-warp-f { scale: 1.2 .9; rotate: -3deg; filter: hue-rotate(80deg) saturate(1.8) contrast(1.35); }
+
+@keyframes db-duck-walk {
+  0% { left: -35%; transform: translateY(8%) rotate(-8deg); }
+  24% { transform: translateY(-5%) rotate(4deg); }
+  48% { transform: translateY(4%) rotate(-4deg); }
+  72% { transform: translateY(-2%) rotate(2deg); }
+  100% { left: 5%; transform: translateY(0) rotate(0); }
+}
+@keyframes db-duck-bob { from { transform: translateY(0) rotate(-2deg); } to { transform: translateY(-3px) rotate(2deg); } }
+@keyframes db-hammer-swing {
+  0% { opacity:0; transform:translate(28px,18px) rotate(-96deg); }
+  25% { opacity:1; transform:translate(7px,3px) rotate(-72deg); }
+  48% { opacity:1; transform:rotate(24deg) translate(-8px, 18px); }
+  78% { opacity:1; transform:rotate(5deg) translate(-18px, 52px); }
+  100% { opacity:1; transform:rotate(4deg) translate(-18px, 50px); }
+}
+@keyframes db-cushion-bounce {
+  0%,100% { transform:scale(1) translateY(0); }
+  28% { transform:scale(1.08,.78) translateY(4px); }
+  62% { transform:scale(.96,1.08) translateY(-3px); }
+}
+@keyframes db-stars-pop {
+  0% { opacity: 0; transform: scale(.2) rotate(-20deg); }
+  45% { opacity: 1; transform: scale(1.3) rotate(12deg); }
+  100% { opacity: .96; transform: scale(1) rotate(0); }
+}
+@keyframes db-word-pop {
+  0% { opacity: 0; transform: scale(.25) rotate(10deg); }
+  55% { opacity: 1; transform: scale(1.18) rotate(-5deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0); }
+}
+@keyframes db-face-jelly {
+  0% { transform: scale(1) rotate(0); }
+  18% { transform: scale(1.22,.72) rotate(-4deg); }
+  38% { transform: scale(.84,1.18) rotate(5deg); }
+  58% { transform: scale(1.1,.92) rotate(-2deg); }
+  78% { transform: scale(.95,1.05) rotate(1deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+@keyframes db-impact-ring {
+  0% { opacity: .95; transform: scale(.25); }
+  60% { opacity: .7; transform: scale(1.15); }
+  100% { opacity: 0; transform: scale(1.45); }
+}
+@keyframes db-duck-walk-cinematic {
+  0% { left: -65%; transform: translateY(8%) rotate(-8deg); }
+  22% { transform: translateY(-5%) rotate(4deg); }
+  48% { transform: translateY(4%) rotate(-4deg); }
+  74% { transform: translateY(-2%) rotate(2deg); }
+  100% { left: -20%; transform: translateY(0) rotate(0); }
+}
+@keyframes db-duck-recoil {
+  0% { left: -20%; transform: rotate(0) translateY(0); }
+  55% { left: -28%; transform: rotate(-8deg) translateY(3%); }
+  100% { left: -34%; transform: rotate(-5deg) translateY(1%); }
+}
+
+/* ------------------------------------------------------------------ */
+/* V16.1 impact package: flash, twin shockwaves, dust, confetti, shake. */
+/* ------------------------------------------------------------------ */
+.duck-bonk-flash {
+  position: absolute;
+  z-index: 10;
+  inset: 0;
+  background: radial-gradient(circle at 50% 55%, #fff 0%, rgba(255,246,200,.92) 35%, rgba(255,236,150,0) 70%);
+  opacity: 0;
+  pointer-events: none;
+}
+.duck-bonk-cinematic.is-bonked .duck-bonk-flash { animation: db-flash .5s ease-out both; }
+.duck-bonk-shockwave {
+  position: absolute;
+  z-index: 9;
+  left: 34%;
+  top: 46%;
+  width: 24%;
+  aspect-ratio: 1;
+  border: 6px solid rgba(255,255,255,.92);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: 0 0 34px rgba(255,232,130,.85), inset 0 0 24px rgba(255,232,130,.55);
+}
+.duck-bonk-shockwave.second {
+  left: 37%;
+  top: 49%;
+  width: 16%;
+  border-width: 4px;
+  border-color: rgba(255,204,92,.9);
+}
+.duck-bonk-cinematic.is-bonked .duck-bonk-shockwave { animation: db-shockwave .66s cubic-bezier(.16,1,.3,1) both; }
+.duck-bonk-cinematic.is-bonked .duck-bonk-shockwave.second { animation-duration: .82s; animation-delay: .09s; }
+.duck-bonk-cinematic.is-impact { animation: db-screen-shake .52s cubic-bezier(.36,.07,.19,.97) both; }
+.duck-bonk-dust {
+  position: absolute;
+  z-index: 5;
+  left: 32%;
+  bottom: 16%;
+  width: 22%;
+  height: 16%;
+  pointer-events: none;
+  opacity: 0;
+}
+.duck-bonk-dust i {
+  position: absolute;
+  bottom: 0;
+  left: calc(12% * (var(--i, 0) + 1));
+  width: 12%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,246,214,.95), rgba(255,220,140,0) 70%);
+  opacity: 0;
+}
+.duck-bonk-cinematic.is-bonked .duck-bonk-dust { opacity: 1; }
+.duck-bonk-cinematic.is-bonked .duck-bonk-dust i:nth-child(1) { animation: db-dust .7s ease-out both; }
+.duck-bonk-cinematic.is-bonked .duck-bonk-dust i:nth-child(2) { animation: db-dust .75s .03s ease-out both; }
+.duck-bonk-cinematic.is-bonked .duck-bonk-dust i:nth-child(3) { animation: db-dust .68s .06s ease-out both; }
+.duck-bonk-cinematic.is-bonked .duck-bonk-dust i:nth-child(4) { animation: db-dust .8s .02s ease-out both; }
+.duck-bonk-cinematic.is-bonked .duck-bonk-dust i:nth-child(5) { animation: db-dust .72s .08s ease-out both; }
+.duck-bonk-cinematic.is-bonked .duck-bonk-dust i:nth-child(6) { animation: db-dust .78s .05s ease-out both; }
+.duck-bonk-confetti {
+  position: absolute;
+  z-index: 11;
+  left: 50%;
+  top: 52%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.duck-bonk-confetti i {
+  position: absolute;
+  width: 9px;
+  height: 13px;
+  border-radius: 3px;
+  background: hsl(calc(var(--i, 0) * 47deg) 92% 62%);
+  opacity: 0;
+  box-shadow: 0 0 6px rgba(255,255,255,.5);
+}
+.duck-bonk-cinematic.is-bonked .duck-bonk-confetti i {
+  animation: db-confetti .95s cubic-bezier(.16,1,.3,1) var(--d, 0s) both;
+}
+.duck-bonk-hot.is-revealed .duck-bonk-photo.funny.is-visible {
+  filter: saturate(1.7) contrast(1.14) hue-rotate(-8deg);
+  box-shadow: 0 0 0 5px #ffe066, 0 0 46px rgba(255,214,64,.95), 0 18px 34px rgba(0,0,0,.5);
+  animation: db-photo-wobble .9s cubic-bezier(.2,.9,.3,1) both;
+}
+.duck-bonk-cinematic.is-revealed .duck-bonk-word {
+  font-size: clamp(16px, calc(2.2vw + var(--db-heat, 3) * 2.4px), 36px);
+  background: linear-gradient(180deg, #fff6a8, #ffd23f);
+  box-shadow: 0 5px 0 #b06f18, 0 10px 24px rgba(0,0,0,.4), 0 0 30px rgba(255,220,90,.65);
+}
+.duck-bonk-cinematic.is-revealed .duck-bonk-stars { font-size: clamp(30px, calc(4vw + var(--db-heat, 3) * 3px), 76px); }
+.duck-bonk-cinematic.is-revealed .duck-bonk-spotlight { animation: db-spotlight-flare .9s ease-out both; }
+
+@keyframes db-flash {
+  0% { opacity: 0; }
+  12% { opacity: .92; }
+  100% { opacity: 0; }
+}
+@keyframes db-shockwave {
+  0% { opacity: .95; transform: scale(.2); }
+  60% { opacity: .55; }
+  100% { opacity: 0; transform: scale(2.7); }
+}
+@keyframes db-screen-shake {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  10% { transform: translate(-7px, 4px) rotate(-.7deg); }
+  22% { transform: translate(8px, -5px) rotate(.8deg); }
+  34% { transform: translate(-6px, 3px) rotate(-.6deg); }
+  46% { transform: translate(5px, -3px) rotate(.5deg); }
+  60% { transform: translate(-3px, 2px) rotate(-.3deg); }
+  75% { transform: translate(2px, -1px) rotate(.2deg); }
+}
+@keyframes db-dust {
+  0% { opacity: .95; transform: translate(0, 0) scale(.5); }
+  100% { opacity: 0; transform: translate(calc(18px + var(--i, 0) * 3px), -46px) scale(1.5); }
+}
+@keyframes db-confetti {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0) scale(.6); }
+  100% { opacity: 0; transform: translate(var(--tx, 0px), var(--ty, 90px)) rotate(560deg) scale(1); }
+}
+@keyframes db-photo-wobble {
+  0% { transform: scale(.32) rotate(-16deg); }
+  45% { transform: scale(1.14) rotate(3deg); }
+  65% { transform: scale(.96) rotate(-1.5deg); }
+  82% { transform: scale(1.04) rotate(1deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+@keyframes db-spotlight-flare {
+  0% { opacity: .75; filter: blur(2px) brightness(1); }
+  30% { opacity: 1; filter: blur(2px) brightness(1.9); }
+  100% { opacity: .9; filter: blur(2px) brightness(1.15); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .duck-bonk-frame *, .duck-bonk-frame.is-impact { animation: none !important; transition: none !important; }
+}
