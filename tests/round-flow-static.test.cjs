@@ -49,7 +49,7 @@ assert(server.includes('createComboMilestonePayload(p, points, { questionNumber:
 assert(server.includes('game.courtVotes = {};') && server.includes('game.courtroomReveal = null;'), 'each new question clears old courtroom votes and reveal state');
 assert(app.includes('setTimeout(() => setLeaderboardStep(7), intro + 5100)'), 'all five leaderboard positions reveal sequentially');
 assert(app.includes('ScoreTicker from={0} to={gained}'), 'round-earned points animate from zero');
-assert(app.includes('setPodiumStage(3); try{ SFX.sfxWin() }catch{} }, 7680'), 'podium spotlights third, second, and first in sequence');
+assert(app.includes('setPodiumStage(3); try{ SFX.sfxWin() }catch{} }, 9950'), 'podium spotlights third, second, and first in sequence');
 assert(app.includes("screen === 'player_result'"), 'player answer reveal keeps the calm in-game music bed');
 assert(app.includes("ack?.reason === 'already_answered'") && app.includes("setScreen('player_wait')"), 'lost answer acknowledgements recover to the waiting screen');
 process.stdout.write('PASS question-5 freeze guard, Next idempotency, round scoreboard, X2, center countdown, curtains, and original music.\n');

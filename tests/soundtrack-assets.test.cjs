@@ -69,7 +69,7 @@ assert.match(source, /Fallback: live synthesis/, 'live synth remains as a fallba
 assert.match(source, /const QUIZPOP_THEME = \[/, 'original synth theme is preserved');
 const appSource = fs.readFileSync(path.join(root, 'client/src/App.jsx'), 'utf8');
 assert.match(appSource, /SFX\.playMusic\('leaderboard'\)/, 'the standings screen plays its own melody');
-assert.doesNotMatch(appSource, /SFX\.sfxLeaderboard\(\)/, 'leaderboard does not stack a second sting over its music bed');
+assert.match(appSource, /setLeaderboardStep\(1\); try \{ SFX\.sfxLeaderboard\(\) \}/, 'leaderboard fires its one-shot sting exactly when the curtains open');
 assert.doesNotMatch(appSource, /SFX\.playEventMusic\(activeEvent\.type\)/, 'cinematic event music is not layered over the event sting');
 
 // --- 3. Renderer -----------------------------------------------------------

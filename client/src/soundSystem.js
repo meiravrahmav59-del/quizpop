@@ -173,12 +173,86 @@ export function setMusicVolume(v){
 export function getAudioState(){ return { fxOn, musicOn, fxVolume, musicVolume, musicMode, trackMode, trackPlaying: !!trackSource, tracksLoaded: trackBuffers.size, eventLoaded: trackBuffers.has('event'), eventPlaying: !!eventSource, ctxState: ctx ? ctx.state : 'none' }; }
 export function unlockAudio(){ ensure(); loadTracks(); }
 
+
+
+// Per-event sound choices. All variants are synthesized locally with Web Audio;
+// no remote assets or network requests are required.
+const SOUND_PRESET_OPTIONS = {
+  original: 'הצליל המקורי',
+  cinematic: 'קולנועי',
+  arcade: 'ארקייד',
+  retro: 'רטרו',
+  soft: 'עדין',
+}
+const SOUND_EVENT_KEYS = ['join','start','countdown','answer','correct','wrong','reveal','leaderboard','podium','fastest','combo','courtroom','event']
+let forceOriginalSoundFor = null
+let soundSelections = (() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem('pq_sound_presets') || '{}')
+    return Object.fromEntries(SOUND_EVENT_KEYS.map(key => [key, SOUND_PRESET_OPTIONS[saved?.[key]] ? saved[key] : 'original']))
+  } catch { return Object.fromEntries(SOUND_EVENT_KEYS.map(key => [key, 'original'])) }
+})()
+export function getSoundPresetOptions() { return { ...SOUND_PRESET_OPTIONS } }
+export function getSoundPresets() { return { ...soundSelections } }
+export function setSoundPreset(event, preset) {
+  if (!SOUND_EVENT_KEYS.includes(event) || !Object.hasOwn(SOUND_PRESET_OPTIONS, preset)) return false
+  soundSelections = { ...soundSelections, [event]: preset }
+  try { localStorage.setItem('pq_sound_presets', JSON.stringify(soundSelections)) } catch {}
+  return true
+}
+function playSoundVariant(event, preset) {
+  const roots = { join: 659, start: 440, countdown: 1100, answer: 540, correct: 660, wrong: 230, reveal: 330, leaderboard: 392, podium: 523, fastest: 880, combo: 587, courtroom: 520, event: 740 }
+  const root = roots[event] || 440
+  if (preset === 'cinematic') {
+    if (event === 'wrong') { tone({freq:root,dur:.3,type:'sine',vol:.045,slide:-100}); return }
+    noise({dur:event==='podium'?.52:.28,vol:.026,when:0,low:180,high:5200})
+    tone({freq:root/2,dur:.55,type:'sine',vol:.06,slide:root/3,release:.32})
+    ;[1,1.25,1.5,2].forEach((m,i)=>tone({freq:root*m,dur:i===3?.42:.16,type:'triangle',vol:i===3?.06:.038,when:.23+i*.11,release:.2}))
+    if (event === 'podium' || event === 'leaderboard') { tone({freq:65.4,dur:.6,type:'sine',vol:.08,when:.42,release:.4}); noise({dur:.35,vol:.025,when:.42,low:3000,high:12000}) }
+    return
+  }
+  if (preset === 'arcade') {
+    const seq = event === 'wrong' ? [root,root*.78,root*.62] : [1,1.5,2,2.5].map(x=>root*x)
+    seq.forEach((f,i)=>tone({freq:f,dur:.075,type:'square',vol:.045,when:i*.075,slide:event==='wrong'?-f*.12:0,release:.04}))
+    if (event === 'podium' || event === 'leaderboard') noise({dur:.18,vol:.025,when:.2,low:4000,high:12000})
+    return
+  }
+  if (preset === 'retro') {
+    const seq = event === 'wrong' ? [root,root*.84,root*.68] : [root*.75,root,root*1.2,root*1.5]
+    seq.forEach((f,i)=>tone({freq:f,dur:.12,type:'sawtooth',vol:.034,when:i*.1,slide:i===seq.length-1?f*.06:-f*.02,release:.08}))
+    noise({dur:.06,vol:.012,when:.15,low:1800,high:7000})
+    return
+  }
+  if (preset === 'soft') {
+    const seq = event === 'wrong' ? [root*.7,root*.6] : [root,root*1.2,root*1.5]
+    seq.forEach((f,i)=>tone({freq:f,dur:.2,type:'sine',vol:.028,when:i*.12,release:.18}))
+    return
+  }
+}
+function playSelectedSound(event) {
+  if (forceOriginalSoundFor === event) return false
+  const preset = soundSelections[event] || 'original'
+  if (preset === 'original') return false
+  ensure()
+  playSoundVariant(event, preset)
+  return true
+}
+export function previewSound(event, preset = soundSelections[event] || 'original') {
+  ensure()
+  if (preset === 'original') {
+    const original = { join:sfxJoin, start:sfxGo, countdown:sfxTickFinal, answer:sfxAnswer, correct:sfxCorrect, wrong:sfxWrong, reveal:sfxReveal, leaderboard:sfxLeaderboard, podium:sfxPodium, fastest:sfxFastest, combo:()=>sfxCombo(6), courtroom:sfxCourtroom, event:()=>sfxEvent('POWER') }
+    forceOriginalSoundFor = event
+    try { original[event]?.() } finally { forceOriginalSoundFor = null }
+  } else playSoundVariant(event, preset)
+}
+
 // ---------------------------------------------------------------------------
 // One-shot effects. Kept short, layered and slightly sparkling so they cut
 // through the music without ever becoming harsh.
 // ---------------------------------------------------------------------------
 
 export function sfxJoin() {
+  if (playSelectedSound('join')) return
   tone({ freq: 659.25, dur: 0.09, type: 'triangle', vol: 0.065, release: 0.12 });
   tone({ freq: 987.77, dur: 0.12, type: 'triangle', vol: 0.06, when: 0.075, release: 0.16 });
   tone({ freq: 1318.51, dur: 0.09, type: 'sine', vol: 0.028, when: 0.095, release: 0.14 });
@@ -186,6 +260,7 @@ export function sfxJoin() {
 }
 
 export function sfxCorrect() {
+  if (playSelectedSound('correct')) return
   const notes = [523.25, 659.25, 783.99, 1046.50];
   notes.forEach((freq, index) => {
     const when = index * 0.062;
@@ -197,6 +272,7 @@ export function sfxCorrect() {
 }
 
 export function sfxWrong() {
+  if (playSelectedSound('wrong')) return
   tone({ freq: 233.08, dur: 0.22, type: 'sawtooth', vol: 0.055, slide: -70, release: 0.14 });
   tone({ freq: 174.61, dur: 0.26, type: 'sawtooth', vol: 0.05, when: 0.11, slide: -40, release: 0.16 });
   tone({ freq: 87.31, dur: 0.3, type: 'sine', vol: 0.07, when: 0.02, release: 0.2 });
@@ -204,18 +280,21 @@ export function sfxWrong() {
 }
 
 export function sfxTick() {
+  if (playSelectedSound('countdown')) return
   tone({ freq: 1100, dur: 0.035, type: 'square', vol: 0.028, release: 0.05 });
   tone({ freq: 550, dur: 0.05, type: 'sine', vol: 0.026, release: 0.06 });
   noise({ dur: 0.028, vol: 0.007, low: 2400, high: 9000 });
 }
 
 export function sfxTickFinal() {
+  if (playSelectedSound('countdown')) return
   tone({ freq: 1600, dur: 0.045, type: 'square', vol: 0.042, release: 0.06 });
   tone({ freq: 800, dur: 0.07, type: 'triangle', vol: 0.03, when: 0.012, release: 0.07 });
   noise({ dur: 0.05, vol: 0.012, low: 2000, high: 11000 });
 }
 
 export function sfxGo() {
+  if (playSelectedSound('start')) return
   const notes = [440, 659.25, 880, 1318.51];
   notes.forEach((freq, index) => {
     tone({ freq, dur: 0.11, type: 'triangle', vol: 0.07, when: index * 0.07, release: 0.14 });
@@ -225,6 +304,7 @@ export function sfxGo() {
 }
 
 export function sfxLeaderboard() {
+  if (playSelectedSound('leaderboard')) return
   // Original curtain-reveal sting for the between-round board.
   const notes = [523.25, 659.25, 783.99, 1046.50];
   notes.forEach((freq, index) => {
@@ -236,6 +316,7 @@ export function sfxLeaderboard() {
 }
 
 export function sfxWin() {
+  if (playSelectedSound('podium')) return
   // Victory fanfare: rising run, held chord, then a bright final hit.
   const run = [523.25, 659.25, 783.99, 1046.50, 1318.51];
   run.forEach((freq, index) => {
@@ -258,6 +339,7 @@ export function sfxPodium() {
 }
 
 export function sfxReveal() {
+  if (playSelectedSound('reveal')) return
   // Drum-roll-ish rise into the answer reveal, then a soft hit.
   for (let i = 0; i < 8; i++) {
     noise({ dur: 0.035, vol: 0.008 + i * 0.0015, when: i * 0.045, low: 1200, high: 7000 });
@@ -268,6 +350,7 @@ export function sfxReveal() {
 }
 
 export function sfxAnswer() {
+  if (playSelectedSound('answer')) return
   tone({ freq: 880, dur: 0.05, type: 'triangle', vol: 0.03, release: 0.06 });
   tone({ freq: 1320, dur: 0.04, type: 'sine', vol: 0.016, when: 0.03, release: 0.05 });
 }
@@ -278,6 +361,7 @@ function bassDrop() { tone({freq:70,dur:0.5,type:'sine',vol:0.14,slide:-20}); to
 function riser() { tone({freq:220,dur:0.5,type:'sawtooth',vol:0.03,slide:1200}); noise({dur:0.4,vol:0.03,low:800,high:7000}); }
 
 export function sfxCombo(level=2) {
+  if (playSelectedSound('combo')) return
   // Warm, melodic original combo fanfare. It is one short FX phrase (not an
   // extra looping music track), so it cannot stack with a second event layer.
   const intensity = Math.max(2, Math.min(10, Number(level) || 2))
@@ -306,6 +390,7 @@ export function sfxCombo(level=2) {
 }
 
 export function sfxFastest() {
+  if (playSelectedSound('fastest')) return
   // A short rising quiz-show signature for the fastest correct answer in the round.
   // The FX bus briefly ducks the leaderboard bed so the notes stay clear.
   const notes = [587.33, 739.99, 880.00, 1174.66, 1567.98];
@@ -318,6 +403,7 @@ export function sfxFastest() {
 }
 
 export function sfxCourtroom() {
+  if (playSelectedSound('courtroom')) return
   // A harmless cartoon squeak/boing sting; deliberately no realistic impact sound.
   tone({ freq: 520, dur: 0.13, type: 'sine', vol: 0.042, slide: 280, bus: 'fx' });
   tone({ freq: 1046.5, dur: 0.11, type: 'triangle', vol: 0.036, when: 0.13, slide: -220, bus: 'fx' });
@@ -326,6 +412,7 @@ export function sfxCourtroom() {
 }
 
 export function sfxEvent(type) {
+  if (playSelectedSound('event')) return
   const t = String(type||'');
   if (t.includes('LEGENDARY')) sfxCombo(10);
   else if (t.includes('DOMINANCE')) sfxCombo(7);

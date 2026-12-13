@@ -33,7 +33,7 @@ assert.ok(filters.includes('export function warmupLandmarker') && filters.includ
 assert.ok(app.includes('warmupLandmarker') && app.includes("screen === 'player_join'"), 'the join screen starts the model download early');
 assert.ok(app.includes('ממשיכים בלי אפקט פנים'), 'a face-processing failure never blocks a player from joining');
 assert.ok(app.includes('setLeaderboardStep(7), intro + 5100'), 'leaderboard reveals five players one by one after the fastest-player callout');
-assert.ok(app.includes('setPodiumStage(3); try{ SFX.sfxWin() }catch{} }, 7680'), 'podium reveals third, second, then first with a dramatic pause');
+assert.ok(app.includes('setPodiumStage(3); try{ SFX.sfxWin() }catch{} }, 9950'), 'podium reveals third, second, then first with a dramatic pause');
 assert.doesNotMatch(app, /<DuckBonkReveal originalPhoto=\{player\.originalPhoto \|\| null\} funnyPhoto=\{player\.funnyPhoto\}/, 'final three-card podium does not launch three simultaneous duck scenes');
 assert.ok(app.includes('סלפי לאפקט מצחיק בסוף המשחק (אופציונלי)') && app.includes('ייתכן שהתמונה והגרסה המעובדת יוצגו למשתתפי החדר'), 'short photo consent explains possible room-wide display without a long warning block');
 console.log('PASS duck reveal, opt-in source-photo flow, bounded face processing, and shorter score transitions.');

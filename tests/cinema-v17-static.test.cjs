@@ -22,7 +22,7 @@ assert.ok(css.includes('prefers-reduced-motion') && css.includes('data-qp-motion
 assert.ok(effects.includes('if (!event || reducedMotion) return null'), 'reduced-motion setting disables both canvas and WebGL effects');
 assert.ok(effects.indexOf('if (!event || reducedMotion) return null') < effects.indexOf('<FxCanvas event={event} />'), 'canvas render occurs only after the reduced-motion early return');
 assert.ok(app.includes("setGameMode('fast')") && app.includes('אתגר מהיר · 10 שניות') && read('server/index.js').includes("'fast'].includes(opts?.mode)"), 'fast challenge remains a named and server-recognized mode');
-assert.ok(app.includes("disabled={k==='practice'}") && app.includes('מצב תרגול ייעודי · בקרוב') && read('server/index.js').includes("['classic','team','escape','fast'].includes(opts?.mode)"), 'unfinished solo practice is not offered by the server as a working mode');
+assert.ok(app.includes("disabled={key === 'practice'}") && app.includes('מצב תרגול ייעודי · בקרוב') && read('server/index.js').includes("['classic','team','escape','fast'].includes(opts?.mode)"), 'unfinished solo practice is not offered by the server as a working mode');
 assert.ok(app.includes('makeSavedQuizRecord') && app.includes('upsertSavedQuiz') && app.includes("localStorage.setItem('pq_my_quizzes'"), 'My Quizzes now saves and updates the local quiz library');
 assert.ok(app.includes('if (!saveCurrentQuizToLibrary()) return'), 'room creation is blocked when saving the local draft fails');
 assert.ok(app.includes('החידון נשמר כרגע באופן פרטי בדפדפן הזה'), 'creator UI clearly explains that local storage is private and sharing is not live');

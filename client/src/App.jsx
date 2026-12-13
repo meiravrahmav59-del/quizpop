@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createRoot } from 'react-dom/client'
 import { io } from 'socket.io-client'
 import { Capacitor } from '@capacitor/core'
 import QRCode from 'qrcode'
@@ -342,6 +343,86 @@ function FullscreenButton({ compact = false }) {
   return <button type="button" onClick={toggle} className="kahoot-fullscreen-btn" title={active ? 'יציאה ממסך מלא' : 'מסך מלא'}>{active ? '⤢ יציאה ממסך מלא' : (compact ? '⛶' : '⛶ מסך מלא')}</button>
 }
 
+
+function GlobalQuickSettings() {
+  const [open, setOpen] = useState(false)
+  const readBool = (key, fallback) => { try { const value = localStorage.getItem(key); return value == null ? fallback : value === 'true' } catch { return fallback } }
+  const readNumber = (key, fallback) => { try { const raw = localStorage.getItem(key); const value = Number(raw); return raw != null && Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : fallback } catch { return fallback } }
+  const [fxOn, setFxOn] = useState(() => readBool('pq_fx_on', true))
+  const [musicOn, setMusicOn] = useState(() => readBool('pq_music_on', true))
+  const [fxVol, setFxVol] = useState(() => readNumber('pq_fx_vol', .7))
+  const [musicVol, setMusicVol] = useState(() => readNumber('pq_music_vol', .35))
+  const [reducedMotion, setReducedMotion] = useState(() => readBool('pq_reduced_motion', false))
+  const [sounds, setSounds] = useState(() => SFX.getSoundPresets())
+  const options = SFX.getSoundPresetOptions()
+  const soundRows = [
+    ['join','הצטרפות שחקן'], ['start','תחילת המשחק'], ['countdown','ספירה לאחור'],
+    ['answer','בחירת תשובה'], ['correct','תשובה נכונה'], ['wrong','תשובה שגויה'],
+    ['reveal','חשיפת תוצאות'], ['leaderboard','טבלת מובילים'], ['podium','פודיום וניצחון'],
+    ['fastest','תשובה מהירה'], ['courtroom','בית משפט'], ['combo','רצף / קומבו'], ['event','אפקטים מיוחדים'],
+  ]
+  useEffect(() => {
+    SFX.setFxEnabled(fxOn); SFX.setMusicEnabled(musicOn)
+    SFX.setFxVolume(fxVol); SFX.setMusicVolume(musicVol)
+    try {
+      localStorage.setItem('pq_fx_on', String(fxOn)); localStorage.setItem('pq_music_on', String(musicOn))
+      localStorage.setItem('pq_fx_vol', String(fxVol)); localStorage.setItem('pq_music_vol', String(musicVol))
+      localStorage.setItem('pq_reduced_motion', String(reducedMotion))
+    } catch {}
+    window.dispatchEvent(new CustomEvent('quizpop:audio-settings', { detail: { fxOn, musicOn, fxVol, musicVol, reducedMotion } }))
+  }, [fxOn, musicOn, fxVol, musicVol, reducedMotion])
+  useEffect(() => {
+    const syncExternalControls = (event) => {
+      const value = event?.detail || {}
+      if (typeof value.fxOn === 'boolean') setFxOn(value.fxOn)
+      if (typeof value.musicOn === 'boolean') setMusicOn(value.musicOn)
+      if (Number.isFinite(value.fxVol)) setFxVol(Math.max(0, Math.min(1, value.fxVol)))
+      if (Number.isFinite(value.musicVol)) setMusicVol(Math.max(0, Math.min(1, value.musicVol)))
+      if (typeof value.reducedMotion === 'boolean') setReducedMotion(value.reducedMotion)
+    }
+    window.addEventListener('quizpop:audio-settings', syncExternalControls)
+    return () => window.removeEventListener('quizpop:audio-settings', syncExternalControls)
+  }, [])
+  useEffect(() => {
+    const onKey = (event) => { if (event.key === 'Escape') setOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+  const changeSound = (key, value) => {
+    SFX.setSoundPreset(key, value)
+    setSounds(current => ({ ...current, [key]: value }))
+  }
+  return <>
+    <button type="button" className="qp-global-gear" aria-label="פתח הגדרות מהירות" title="הגדרות מהירות" onClick={() => setOpen(value => !value)}>
+      <span aria-hidden="true">⚙</span>
+    </button>
+    {open && <div className="qp-quick-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false) }}>
+      <section className="qp-quick-panel" role="dialog" aria-modal="true" aria-label="הגדרות מהירות של QUIZPOP">
+        <header className="qp-quick-head">
+          <div><span className="qp-quick-kicker">CONTROL ROOM</span><h2>הגדרות מופע</h2><p>הצלילים, העוצמות והאפקטים שלך — בכל מסך.</p></div>
+          <button type="button" className="qp-quick-close" onClick={() => setOpen(false)} aria-label="סגור">×</button>
+        </header>
+        <div className="qp-quick-section-title">עוצמת המופע</div>
+        <div className="qp-quick-toggle-row"><label><input type="checkbox" checked={fxOn} onChange={event => setFxOn(event.target.checked)} /> אפקטים קוליים</label><span>{fxOn ? 'פעיל' : 'כבוי'}</span></div>
+        <label className="qp-quick-range"><span>עוצמת אפקטים</span><b>{Math.round(fxVol*100)}%</b><input type="range" min="0" max="1" step=".05" value={fxVol} onChange={event => setFxVol(Number(event.target.value))} /></label>
+        <div className="qp-quick-toggle-row"><label><input type="checkbox" checked={musicOn} onChange={event => setMusicOn(event.target.checked)} /> מוזיקת רקע</label><span>{musicOn ? 'פעילה' : 'כבויה'}</span></div>
+        <label className="qp-quick-range"><span>עוצמת מוזיקה</span><b>{Math.round(musicVol*100)}%</b><input type="range" min="0" max="1" step=".05" value={musicVol} onChange={event => setMusicVol(Number(event.target.value))} /></label>
+        <div className="qp-quick-divider" />
+        <div className="qp-quick-section-title">צליל אישי לכל אירוע</div>
+        <p className="qp-quick-hint">בחר צליל נפרד לכל רגע במשחק ולחץ על ▶ כדי לשמוע אותו.</p>
+        <div className="qp-quick-sounds">{soundRows.map(([key, label]) => <div className="qp-quick-sound-row" key={key}>
+          <label htmlFor={`qp-sound-${key}`}>{label}</label>
+          <select id={`qp-sound-${key}`} value={sounds[key] || 'original'} onChange={event => changeSound(key, event.target.value)}>{Object.entries(options).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select>
+          <button type="button" className="qp-quick-preview" title={`השמע ${label}`} onClick={() => SFX.previewSound(key, sounds[key] || 'original')}>▶</button>
+        </div>)}</div>
+        <div className="qp-quick-divider" />
+        <label className="qp-quick-motion"><input type="checkbox" checked={reducedMotion} onChange={event => setReducedMotion(event.target.checked)} /> הפחתת תנועה ואנימציות</label>
+        <footer className="qp-quick-footer"><span>נשמר אוטומטית במכשיר הזה</span><button type="button" onClick={() => setOpen(false)}>סיום</button></footer>
+      </section>
+    </div>}
+  </>
+}
+
 export default function App() {
   const socket = getSocket()
   const [screen, setScreen] = useState(() => {
@@ -383,6 +464,7 @@ export default function App() {
   const [createMeta, setCreateMeta] = useState({ name: '', description: '', category: 'ידע כללי', isPublic: false })
   useEffect(() => { try { localStorage.setItem('pq_my_quizzes', JSON.stringify(myQuizzes)) } catch {} }, [myQuizzes])
   const [podiumStage, setPodiumStage] = useState(3)
+  const [podiumIntroCount, setPodiumIntroCount] = useState(null)
   const [bonusOffer, setBonusOffer] = useState(null)
   const [x2Active, setX2Active] = useState(false)
   const [serverClockOffset, setServerClockOffset] = useState(0)
@@ -398,6 +480,7 @@ export default function App() {
   const [importMode, setImportMode] = useState('append')
   const [importParsed, setImportParsed] = useState(() => ({ title: '', questions: [], warnings: [], skipped: 0 }))
   const [gameMode, setGameMode] = useState('classic')
+  const [fastMode, setFastMode] = useState(false)
   const [lateJoin, setLateJoin] = useState(false)
   const [autoCourtroom, setAutoCourtroom] = useState(() => { try { return localStorage.getItem('pq_auto_courtroom') !== 'false' } catch { return true } })
   const [randomize, setRandomize] = useState(() => { try { return localStorage.getItem('pq_randomize_questions') === 'true' } catch { return false } })
@@ -462,6 +545,30 @@ export default function App() {
   const [fxVol, setFxVol] = useState(() => { try { const n = Number(localStorage.getItem('pq_fx_vol')); return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0.7 } catch { return 0.7 } })
   const [musicVol, setMusicVol] = useState(() => { try { const n = Number(localStorage.getItem('pq_music_vol')); return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0.35 } catch { return 0.35 } })
   const [reducedMotion, setReducedMotion] = useState(() => { try { return localStorage.getItem('pq_reduced_motion') === 'true' } catch { return false } })
+
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('quizpop:audio-settings', { detail: { fxOn, musicOn, fxVol, musicVol, reducedMotion } }))
+  }, [fxOn, musicOn, fxVol, musicVol, reducedMotion])
+  useEffect(() => {
+    const syncQuickSettings = (event) => {
+      const value = event?.detail || {}
+      if (typeof value.fxOn === 'boolean') setFxOn(value.fxOn)
+      if (typeof value.musicOn === 'boolean') setMusicOn(value.musicOn)
+      if (Number.isFinite(value.fxVol)) setFxVol(Math.max(0, Math.min(1, value.fxVol)))
+      if (Number.isFinite(value.musicVol)) setMusicVol(Math.max(0, Math.min(1, value.musicVol)))
+      if (typeof value.reducedMotion === 'boolean') setReducedMotion(value.reducedMotion)
+    }
+    window.addEventListener('quizpop:audio-settings', syncQuickSettings)
+    return () => window.removeEventListener('quizpop:audio-settings', syncQuickSettings)
+  }, [])
+  useEffect(() => {
+    const host = document.createElement('div')
+    host.id = 'quizpop-global-quick-settings'
+    document.body.appendChild(host)
+    const quickRoot = createRoot(host)
+    quickRoot.render(<GlobalQuickSettings />)
+    return () => { quickRoot.unmount(); host.remove() }
+  }, [])
   const [questionIntro, setQuestionIntro] = useState(null)
   const [leaderboardStep, setLeaderboardStep] = useState(0)
   const [fastestOverlay, setFastestOverlay] = useState(null)
@@ -497,7 +604,7 @@ export default function App() {
     // then reveal each of the five places one by one with a score count-up.
     const intro = fastestOverlay?.name ? 1550 : 450
     const timers = [
-      setTimeout(() => setLeaderboardStep(1), intro),
+      setTimeout(() => { setLeaderboardStep(1); try { SFX.sfxLeaderboard() } catch {} }, intro),
       setTimeout(() => setLeaderboardStep(2), intro + 1050),
       setTimeout(() => setLeaderboardStep(3), intro + 1700),
       setTimeout(() => setLeaderboardStep(4), intro + 2350),
@@ -522,7 +629,7 @@ export default function App() {
   useEffect(() => {
     if (screen !== 'host_reveal') { setRevealStatsVisible(false); return }
     setRevealStatsVisible(false)
-    const timer = setTimeout(() => setRevealStatsVisible(true), 420)
+    const timer = setTimeout(() => { setRevealStatsVisible(true); const hasCombo = Object.values(reveal?.playerResults || {}).some(result => result?.unlockedX2); if (!hasCombo) { try { SFX.sfxReveal() } catch {} } }, 1450)
     return () => clearTimeout(timer)
   }, [screen, reveal?.phaseId])
 
@@ -617,7 +724,7 @@ export default function App() {
       hostAdvancePendingRef.current = false; setHostAdvancePending(false); hostAdvanceActionRef.current = null;
       setReveal(p); setPlayers(p.players || []); setScreen('host_reveal');
       const comboUnlocked = Object.values(p.playerResults || {}).some(result => result?.unlockedX2);
-      if (!comboUnlocked) { setEventQueue([]); if (role === 'host') { try { SFX.sfxReveal() } catch {} } }
+      if (!comboUnlocked) setEventQueue([])
     }
     const onCourtVoteCount = (p) => setAnswerCount({ count: Number(p?.count) || 0, total: Number(p?.total) || 0 })
     const onCourtroomShow = (p) => {
@@ -664,8 +771,7 @@ export default function App() {
     const onPodium = (p) => {
       setCourtroomResult(null);
       hostAdvancePendingRef.current = false; setHostAdvancePending(false); hostAdvanceActionRef.current = null;
-      setEventQueue([]); setBonusOffer(null); setPodium(p.players || []); setTeams(p.teams || []); setScreen(role === 'host' ? 'host_podium' : 'player_podium');
-      setPodiumStage(0)
+      setEventQueue([]); setBonusOffer(null); setPodium(p.players || []); setTeams(p.teams || []); setPodiumStage(0); setPodiumIntroCount(3); setScreen(role === 'host' ? 'host_podium' : 'player_podium');
       try { localStorage.removeItem('pq_host_pin') } catch {}
       try {
         const prev = JSON.parse(localStorage.getItem('pq_history')||'[]')
@@ -752,7 +858,7 @@ export default function App() {
     }
   }, [hostTimeLeft, playerTimeLeft, screen])
 
-  function goHome() { SFX.stopMusic(); stopCamera(); clearFaceCache(); setAutoDemo(false); setAvatarPhoto(null); setPhotoConsent(false); setPhotoProcessing(false); setPreparedVariants(null); setFaceEffectAccepted(null); setMyFinalFace(null); setBonusOffer(null); setX2Active(false); setEventQueue([]); setPodiumStage(0); setScreen('home'); setRole(null); setError(''); setPin(''); setReveal(null); setQuestion(null); setPlayerQuestion(null); }
+  function goHome() { SFX.stopMusic(); stopCamera(); clearFaceCache(); setAutoDemo(false); setAvatarPhoto(null); setPhotoConsent(false); setPhotoProcessing(false); setPreparedVariants(null); setFaceEffectAccepted(null); setMyFinalFace(null); setBonusOffer(null); setX2Active(false); setEventQueue([]); setPodiumStage(0); setPodiumIntroCount(null); setScreen('home'); setRole(null); setError(''); setPin(''); setReveal(null); setQuestion(null); setPlayerQuestion(null); }
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'd' && (e.ctrlKey || e.metaKey)) { setDebugMode(v=>!v); } };
     window.addEventListener('keydown', onKey);
@@ -878,11 +984,14 @@ export default function App() {
   useEffect(() => {
     if (screen !== 'host_podium' && screen !== 'player_podium') return
     setPodiumStage(0)
-    const t1 = setTimeout(()=>{ setPodiumStage(1); try{ SFX.sfxReveal() }catch{} }, 520)
-    const t2 = setTimeout(()=>{ setPodiumStage(2); try{ SFX.sfxReveal() }catch{} }, 4100)
-    const t3 = setTimeout(()=>{ setPodiumStage(3); try{ SFX.sfxWin() }catch{} }, 7680)
-    const t4 = setTimeout(()=>{ setPodiumStage(4) }, 11300)
-    return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); clearTimeout(t4) }
+    setPodiumIntroCount(3)
+    const t0 = setTimeout(()=>{ setPodiumIntroCount(2); try { SFX.sfxTick() } catch {} }, 850)
+    const t1 = setTimeout(()=>{ setPodiumIntroCount(1); try { SFX.sfxTickFinal() } catch {} }, 1700)
+    const t2 = setTimeout(()=>{ setPodiumIntroCount(null); setPodiumStage(1); try{ SFX.sfxReveal() }catch{} }, 2550)
+    const t3 = setTimeout(()=>{ setPodiumStage(2); try{ SFX.sfxReveal() }catch{} }, 6250)
+    const t4 = setTimeout(()=>{ setPodiumStage(3); try{ SFX.sfxWin() }catch{} }, 9950)
+    const t5 = setTimeout(()=>{ setPodiumStage(4) }, 13200)
+    return () => [t0,t1,t2,t3,t4,t5].forEach(clearTimeout)
   }, [screen])
   // Auto-demo: the host can watch a whole game without clicking. Virtual
   // players answer on their own (server side) and this effect only advances the
@@ -1606,16 +1715,28 @@ export default function App() {
           <div style={{marginInlineStart:'auto',fontWeight:800,color:'#8a7aa8',fontSize:14}}>{quizTitle} · {quiz.length} שאלות</div>
         </header>
         <main style={{flex:1,width:'min(860px,94vw)',margin:'0 auto',padding:'26px 0 40px'}}>
-          <h2 style={{fontSize:'clamp(20px,3vw,28px)',fontWeight:900,color:'#2a1a4a',margin:'0 0 14px'}}>איך תרצו לשחק?</h2>
-          <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:12,marginBottom:26}}>
-            {[['classic','🎯','רגיל','כולם נגד כולם','#46178f'],['team','👥','קבוצות','ניקוד משותף','#00a8ff'],['escape','🗝️','חדר בריחה','פותחים מנעולים עם תשובות','#8b5cf6'],['practice','🧘','אימון אישי','בקצב שלך','#26890c'],['fast','⚡','אתגר מהיר','שאלות קצרות','#ff2d95']].map(([k,ic,t,sub,col])=>(
-              <button key={k} disabled={k==='practice'} title={k==='practice'?'מצב תרגול אישי יתווסף בגרסה הבאה':''} onClick={()=>{ if(k==='fast'){ setGameMode('fast'); setQuiz(qs=>qs.map(q=>({...q,timeLimit:10}))) } else if(k==='practice'){ setGameMode('practice') } else setGameMode(k) }}
-                style={{cursor:'pointer',borderRadius:14,padding:'20px 14px',textAlign:'center',fontWeight:900,color:'#fff',background: (gameMode===k || (k==='fast' && false)) ? col : '#b9aed1', border:'none', boxShadow: (gameMode===k)?'0 0 0 4px rgba(70,23,143,0.25)':'none', transition:'all .15s'}}>
-                <div style={{fontSize:30,marginBottom:6}}>{ic}</div>
-                <div style={{fontSize:18}}>{t}</div>
-                <div style={{opacity:0.85,fontSize:13,fontWeight:700}}>{k==='practice'?'מצב תרגול ייעודי · בקרוב':sub}</div>
+          <div className="qp-mode-intro"><span>CHOOSE YOUR ARENA</span><strong>איך תרצו לשחק?</strong><small>כל מצב מקבל חוקים, קצב ואווירה משלו</small></div>
+          <div className="qp-mode-grid">
+            {[
+              ['classic','🎯','מצב קלאסי','כולם נגד כולם','מתאים לחידון תחרותי רגיל'],
+              ['team','👥','קרב קבוצות','ניקוד משותף','בנו קבוצות והתחרו יחד'],
+              ['escape','🗝️','חדר בריחה','פותחים מנעולים','כל תשובה מקרבת אתכם לאוצר'],
+              ['practice','🧠','מצב אימון','בקצב שלך','מצב תרגול ייעודי · בקרוב'],
+              ['fast','⚡','אתגר מהיר','10 שניות לשאלה','קצב גבוה וסיבובים מהירים'],
+            ].map(([key, icon, title, subtitle, detail], index) => {
+              const selected = gameMode === key
+              return <button key={key} type="button" aria-pressed={selected} disabled={key === 'practice'} title={key === 'practice' ? 'מצב תרגול ייעודי · בקרוב' : ''}
+                className={`qp-mode-card qp-mode-${key}${selected ? ' is-selected' : ''}`}
+                onClick={() => {
+                  if (key === 'fast') { setGameMode('fast'); setQuiz(rows => rows.map(row => ({ ...row, timeLimit: 10 }))) }
+                  else { if (gameMode === 'fast') setQuiz(rows => rows.map(row => ({ ...row, timeLimit: 20 }))); setGameMode(key) }
+                }}>
+                <span className="qp-mode-index">MODE 0{index + 1}</span>
+                <span className="qp-mode-icon">{icon}</span>
+                <strong>{title}</strong><b>{subtitle}</b><small>{detail}</small>
+                <span className="qp-mode-state">{selected ? '✓ נבחר' : 'בחר מצב ←'}</span>
               </button>
-            ))}
+            })}
           </div>
           {gameMode==='team' && (
             <div className="field">
@@ -1628,7 +1749,7 @@ export default function App() {
           <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:12,marginBottom:24}}>
             <div style={{background:'#fff',borderRadius:12,padding:16,border:'1px solid #eee7fa'}}>
               <div style={{fontWeight:900,color:'#2a1a4a',marginBottom:6}}>זמן לשאלה</div>
-              <select className="input" value={quiz[0]?.timeLimit || 20} onChange={e=>{ const v=Number(e.target.value); setQuiz(qs=>qs.map(q=>({...q,timeLimit:v}))) }} style={{background:'#f6f4fb',color:'#222',border:'1px solid #e0d8f0'}}>
+              <select className="input" value={quiz[0]?.timeLimit || 20} onChange={e=>{ const v=Number(e.target.value); setFastMode(false); setQuiz(qs=>qs.map(q=>({...q,timeLimit:v}))) }} style={{background:'#f6f4fb',color:'#222',border:'1px solid #e0d8f0'}}>
                 {[10,15,20,30,45,60].map(n=><option key={n} value={n}>{n} שניות</option>)}
               </select>
             </div>
@@ -2124,6 +2245,7 @@ export default function App() {
 
   if (screen === 'host_podium') return (
     <div className="app quizpop-v11 quizpop-podium-shell quizpop-host-podium"><PsyBg intense />
+      {podiumIntroCount !== null && <FinaleCountdown count={podiumIntroCount} reducedMotion={reducedMotion} />}
       <AudioMixer fxOn={fxOn} musicOn={musicOn} fxVol={fxVol} musicVol={musicVol} setFxOn={setFxOn} setMusicOn={setMusicOn} setFxVol={setFxVol} setMusicVol={setMusicVol} reducedMotion={reducedMotion} setReducedMotion={setReducedMotion} />
       {debugMode && <DebugPanel onFire={(type)=>{ const e=makeEvent(type,{playerId:'debug',streak:type.includes('10')?10:type.includes('7')?7:type.includes('5')?5:type.includes('3')?3:2,score:1234,index:0,name:'בדיקה'}); enqueueEvent(e); sfxEvent(type); }} />}
 
@@ -2433,6 +2555,7 @@ export default function App() {
 
   if (screen === 'player_podium') return (
     <div className="app quizpop-v11 quizpop-podium-shell quizpop-player-podium"><PsyBg intense />
+      {podiumIntroCount !== null && <FinaleCountdown count={podiumIntroCount} reducedMotion={reducedMotion} />}
       <AudioMixer fxOn={fxOn} musicOn={musicOn} fxVol={fxVol} musicVol={musicVol} setFxOn={setFxOn} setMusicOn={setMusicOn} setFxVol={setFxVol} setMusicVol={setMusicVol} reducedMotion={reducedMotion} setReducedMotion={setReducedMotion} />
       <div className="screen">
         <h2 className="title" style={{fontSize:'clamp(42px,7vw,90px)'}}>{podiumStage < 3 ? 'THE FINAL RESULTS' : 'אלופי המשחק!'}</h2>
@@ -2735,6 +2858,17 @@ export function FastestOverlay({ fastest }) {
 
 // Counts a score up from the start of the round to the new total, so the
 // leaderboard shows how many points each player just gained.
+function FinaleCountdown({ count, reducedMotion = false }) {
+  return <div className={`qp-finale-countdown${reducedMotion ? ' is-reduced' : ''}`}  aria-live="assertive">
+    <div className="qp-finale-scanlines" />
+    <span className="qp-finale-kicker">QUIZPOP ORIGINAL SHOW</span>
+    <h2>הגמר הגדול</h2>
+    <div key={count} className="qp-finale-number">{count}</div>
+    <p>המקומות ייחשפו אחד אחרי השני</p>
+    <div className="qp-finale-progress"><i /></div>
+  </div>
+}
+
 function ScoreTicker({ from = 0, to = 0, start = true, duration = 1100 }) {
   const [value, setValue] = useState(start ? to : from)
   useEffect(() => {

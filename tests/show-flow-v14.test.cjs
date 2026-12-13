@@ -16,7 +16,7 @@ assert.match(app, /round-earned|quiz-round-points/, 'scoreboard distinguishes ro
 assert.match(app, /ScoreTicker from=\{0\} to=\{gained\}/, 'round score count-up starts at zero');
 assert.match(css, /quiz-board-stage\.is-curtains-open/, 'curtains wait for the fastest callout');
 assert.match(css, /direction:ltr; \/\* left column is reserved/, 'previous podium places move to the left column');
-assert.doesNotMatch(app, /SFX\.sfxLeaderboard\(\)/, 'scoreboard has one music bed only');
+assert.match(app, /setLeaderboardStep\(1\); try \{ SFX\.sfxLeaderboard\(\) \}/, 'scoreboard fires one sting as the curtains open');
 assert.match(app, /SFX\.sfxFastest\(\)/, 'fastest player gets one dedicated short musical flourish');
 assert.match(app, /setEventQueue\(\[\]\); \/\/ clear any queued celebration/, 'old queue events are cleared before the standings cue');
 assert.match(app, /p\.correct && !p\.unlockedX2/, 'ordinary correct chirp is suppressed when the combo fanfare takes over');
