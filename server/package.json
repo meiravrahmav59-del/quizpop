@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --check index.js && node --check db.js && node --check game-utils.js && node --check build-info.js && node --check courtroom-utils.js && node --check bot-players.js && node --check reaction-utils.js && node --check public-quiz-utils.js && node ../tests/game-utils.test.cjs && node ../tests/game-scoring.test.mjs && node ../tests/courtroom.test.cjs && node ../tests/bot-players.test.cjs && node ../tests/reaction-utils.test.cjs",
+    "test": "node --check index.js && node --check db.js && node --check game-utils.js && node --check build-info.js && node --check courtroom-utils.js && node --check bot-players.js && node ../tests/game-utils.test.cjs && node ../tests/game-scoring.test.mjs && node ../tests/courtroom.test.cjs && node ../tests/bot-players.test.cjs",
     "start": "node index.js"
   },
   "keywords": [],
@@ -13,7 +13,6 @@
   "type": "commonjs",
   "dependencies": {
     "bcryptjs": "^3.0.3",
-    "compression": "^1.8.2",
     "cors": "^2.8.6",
     "express": "^5.3.0",
     "socket.io": "^4.8.4",

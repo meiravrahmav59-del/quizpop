@@ -42,14 +42,14 @@ assert(server.includes("if (game.quiz[game.currentIndex]?.type === 'courtroom') 
 assert(server.includes("points: 0, explanation: '', imageUrl: ''"), 'courtroom question is normalized to zero points and no answer choices');
 assert(app.includes('ההצבעה לא מוסיפה ולא מורידה נקודות'), 'participants are told courtroom votes do not affect points');
 
-assert(sound.includes('const QUIZPOP_THEME') && sound.includes('const QUIZPOP_LOBBY') && sound.includes('const QUIZPOP_VICTORY'), 'QUIZPOP has its own recognizable game, lobby, and victory melodies');
-assert(sound.includes('function musicScheduler()') && sound.includes('MUSIC_LOOKAHEAD_MS') && sound.includes('musicNextTime += musicStepSeconds'), 'music uses a look-ahead Web Audio scheduler for tighter timing');
-assert(sound.includes("nextMode === 'tension' ? 144") && sound.includes("nextMode === 'game' ? 128") && sound.includes('const THEME_CHORDS'), 'quiz-show theme has a faster countdown mode and a consistent chord progression');
+assert(sound.includes("lobby: '/audio/lobby.mp3'") && sound.includes("game: '/audio/game.mp3'") && sound.includes("victory: '/audio/victory.mp3'"), 'lobby, live game and victory use distinct real MP3 tracks');
+assert(sound.includes('export function setMusicTrackSelections(') && sound.includes('export function previewMusicTrack('), 'music selections are live and can be previewed');
+assert(!sound.includes('function musicScheduler()') && !sound.includes('const QUIZPOP_THEME'), 'background music does not fall back to a generated melody');
 assert(server.includes('createComboMilestonePayload(p, points, { questionNumber: game.currentIndex + 1, phaseId: game.phaseId })') && !/const payload = \{[^}]*points: res\.points/.test(server), 'six-answer combo carries a stable question/phase cue key');
 assert(server.includes('game.courtVotes = {};') && server.includes('game.courtroomReveal = null;'), 'each new question clears old courtroom votes and reveal state');
 assert(app.includes('setTimeout(() => setLeaderboardStep(7), intro + 5100)'), 'all five leaderboard positions reveal sequentially');
 assert(app.includes('ScoreTicker from={0} to={gained}'), 'round-earned points animate from zero');
-assert(app.includes('setPodiumStage(3); try{ SFX.sfxWin() }catch{} }, 9950'), 'podium spotlights third, second, and first in sequence');
+assert(app.includes('setPodiumStage(3); try{ SFX.sfxWin() }catch{} }, 7680'), 'podium spotlights third, second, and first in sequence');
 assert(app.includes("screen === 'player_result'"), 'player answer reveal keeps the calm in-game music bed');
 assert(app.includes("ack?.reason === 'already_answered'") && app.includes("setScreen('player_wait')"), 'lost answer acknowledgements recover to the waiting screen');
 process.stdout.write('PASS question-5 freeze guard, Next idempotency, round scoreboard, X2, center countdown, curtains, and original music.\n');

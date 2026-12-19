@@ -11,14 +11,9 @@ const EFFECT_PRESETS = [
 ].filter((name) => PRESET_NAMES.includes(name))
 
 const MAX_DIM = 256
-const DETECT_DIM = 512
 const PRIMARY_GRID = 10
 const FALLBACK_GRID = 7
-// The face model is ~4MB and the wasm runtime ~4MB compressed. On a phone over
-// a tunnel the first cold load can take 20-30 seconds, so the old 6s/12s caps
-// silently failed for exactly the players who needed the effect most.
-const MODEL_BUDGET_MS = 30_000
-const MAX_PROCESSING_MS = 40_000
+const MAX_PROCESSING_MS = 18_000
 const CACHE = new Map()
 const JOBS = new Map()
 const ACTIVE_WORKERS = new Set()
@@ -29,54 +24,63 @@ function createWorker() {
   return wk
 }
 
-export async function getLandmarker() {
-  if (!globalThis.__quizpopLandmarkerPromise) {
-    globalThis.__quizpopLandmarkerPromise = (async () => {
-      const vision = await import('@mediapipe/tasks-vision')
-      const fileset = await vision.FilesetResolver.forVisionTasks('/mediapipe/wasm')
-      const options = {
-        baseOptions: { modelAssetPath: '/assets/models/face_landmarker.task', delegate: 'GPU' },
-        runningMode: 'IMAGE',
-        numFaces: 1,
-      }
-      try {
-        return await vision.FaceLandmarker.createFromOptions(fileset, options)
-      } catch {
-        options.baseOptions = { modelAssetPath: '/assets/models/face_landmarker.task', delegate: 'CPU' }
-        return await vision.FaceLandmarker.createFromOptions(fileset, options)
-      }
-    })().catch((error) => {
-      globalThis.__quizpopLandmarkerPromise = null
-      throw error
-    })
-  }
-  return globalThis.__quizpopLandmarkerPromise
+let landmarkWorker = null
+let landmarkRequestSeq = 0
+const landmarkRequests = new Map()
+
+function getLandmarkWorker() {
+  if (typeof Worker === 'undefined') throw new Error('Face detection worker unavailable')
+  if (landmarkWorker) return landmarkWorker
+  const worker = new Worker(new URL('./faceLandmarkerWorker.js', import.meta.url), { type: 'module' })
+  worker.addEventListener('message', (event) => {
+    const request = landmarkRequests.get(event.data?.id)
+    if (!request) return
+    landmarkRequests.delete(event.data.id)
+    clearTimeout(request.timer)
+    if (event.data?.error) request.reject(new Error(event.data.error))
+    else request.resolve(Array.isArray(event.data?.landmarks) ? event.data.landmarks : null)
+  })
+  worker.addEventListener('error', (event) => {
+    const error = new Error(event?.message || 'Face detection worker failed')
+    for (const request of landmarkRequests.values()) {
+      clearTimeout(request.timer)
+      request.reject(error)
+    }
+    landmarkRequests.clear()
+    try { worker.terminate() } catch {}
+    if (landmarkWorker === worker) landmarkWorker = null
+  })
+  landmarkWorker = worker
+  return worker
 }
 
-// Separate CPU instance used only when the GPU delegate crashes mid-detect.
-function getCpuLandmarker() {
-  if (!globalThis.__quizpopCpuLandmarkerPromise) {
-    globalThis.__quizpopCpuLandmarkerPromise = (async () => {
-      const vision = await import('@mediapipe/tasks-vision')
-      const fileset = await vision.FilesetResolver.forVisionTasks('/mediapipe/wasm')
-      return vision.FaceLandmarker.createFromOptions(fileset, {
-        baseOptions: { modelAssetPath: '/assets/models/face_landmarker.task', delegate: 'CPU' },
-        runningMode: 'IMAGE',
-        numFaces: 1,
-      })
-    })().catch((error) => {
-      globalThis.__quizpopCpuLandmarkerPromise = null
-      throw error
-    })
-  }
-  return globalThis.__quizpopCpuLandmarkerPromise
-}
-
-// Starts downloading and initialising the model as soon as the join screen or
-// the camera opens, so the heavy part is usually already done at submit time.
-export function warmupLandmarker() {
-  if (!processingSupported()) return Promise.resolve(null)
-  return getLandmarker().catch(() => null)
+function detectLandmarksOffThread(bitmap, width, height, timeoutMs) {
+  const worker = getLandmarkWorker()
+  const id = `landmark-${++landmarkRequestSeq}`
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      landmarkRequests.delete(id)
+      reject(new Error('Face detection deadline reached'))
+      // A timed-out native/WASM task may still be consuming CPU. Terminate the
+      // worker instead of silently leaving a stale detector running in the tab.
+      if (landmarkWorker === worker) {
+        try { worker.terminate() } catch {}
+        landmarkWorker = null
+      }
+      for (const [pendingId, request] of landmarkRequests) {
+        clearTimeout(request.timer)
+        request.reject(new Error('Face detection worker restarted after timeout'))
+        landmarkRequests.delete(pendingId)
+      }
+    }, timeoutMs)
+    landmarkRequests.set(id, { resolve, reject, timer })
+    try { worker.postMessage({ id, bitmap, width, height }, [bitmap]) }
+    catch (error) {
+      clearTimeout(timer)
+      landmarkRequests.delete(id)
+      reject(error instanceof Error ? error : new Error('Could not start face detection'))
+    }
+  })
 }
 
 function loadImage(src) {
@@ -103,82 +107,6 @@ function blobToDataUrl(blob) {
     reader.onerror = () => resolve(null)
     reader.readAsDataURL(blob)
   })
-}
-
-// Draws the full photo into a square canvas without cutting anything off, so a
-// face near the top or the side of a selfie is still fully visible to the model.
-function drawContain(size, img) {
-  const canvas = document.createElement('canvas')
-  canvas.width = size
-  canvas.height = size
-  const ctx = canvas.getContext('2d', { alpha: false })
-  const scale = Math.min(size / img.width, size / img.height)
-  const w = img.width * scale
-  const h = img.height * scale
-  const dx = (size - w) / 2
-  const dy = (size - h) / 2
-  ctx.fillStyle = '#000'
-  ctx.fillRect(0, 0, size, size)
-  ctx.drawImage(img, dx, dy, w, h)
-  return {
-    canvas,
-    toImage: (nx, ny) => [((nx * size) - dx) / scale, ((ny * size) - dy) / scale],
-  }
-}
-
-// Fallback framing: a centred square crop (the old behaviour) for photos where
-// the contain pass finds nothing, e.g. a very wide group shot.
-function drawCover(size, img) {
-  const canvas = document.createElement('canvas')
-  canvas.width = size
-  canvas.height = size
-  const ctx = canvas.getContext('2d', { alpha: false })
-  const scale = Math.max(size / img.width, size / img.height)
-  const w = img.width * scale
-  const h = img.height * scale
-  const dx = (size - w) / 2
-  const dy = (size - h) / 2
-  ctx.drawImage(img, dx, dy, w, h)
-  return {
-    canvas,
-    toImage: (nx, ny) => [((nx * size) - dx) / scale, ((ny * size) - dy) / scale],
-  }
-}
-
-// Builds a face-centred square crop and maps the mesh into it. The crop keeps
-// the whole face plus a margin, which makes the warp both more reliable and
-// much more dramatic than the old centre crop.
-export function planFaceCrop(points, imgW, imgH) {
-  if (!Array.isArray(points) || points.length < 400 || !(imgW > 0) || !(imgH > 0)) return null
-  let minX = Infinity
-  let minY = Infinity
-  let maxX = -Infinity
-  let maxY = -Infinity
-  for (const point of points) {
-    const x = Number(point?.[0])
-    const y = Number(point?.[1])
-    if (!Number.isFinite(x) || !Number.isFinite(y)) continue
-    if (x < minX) minX = x
-    if (y < minY) minY = y
-    if (x > maxX) maxX = x
-    if (y > maxY) maxY = y
-  }
-  if (!Number.isFinite(minX) || !Number.isFinite(minY)) return null
-  const faceW = Math.max(1, maxX - minX)
-  const faceH = Math.max(1, maxY - minY)
-  const side = Math.max(faceW, faceH) * 1.6
-  const cx = (minX + maxX) / 2
-  const cy = (minY + maxY) / 2
-  let ox = cx - side / 2
-  let oy = cy - side / 2
-  ox = side <= imgW ? Math.min(Math.max(ox, 0), imgW - side) : (imgW - side) / 2
-  oy = side <= imgH ? Math.min(Math.max(oy, 0), imgH - side) : (imgH - side) / 2
-  return {
-    ox,
-    oy,
-    side,
-    points: points.map(([x, y]) => [(x - ox) / side, (y - oy) / side]),
-  }
 }
 
 function runWorkerBatch(bitmap, landmarks, width, height, grid, timeoutMs) {
@@ -224,50 +152,12 @@ function withTimeout(promise, timeoutMs, message) {
   ]).finally(() => clearTimeout(timer))
 }
 
-async function detectFace(landmarker, img, remaining) {
-  const frames = [() => drawContain(DETECT_DIM, img), () => drawCover(DETECT_DIM, img)]
-  let active = landmarker
-  let gpuFailed = false
-  for (const makeFrame of frames) {
-    if (remaining() <= 0) break
-    const frame = makeFrame()
-    let detection = null
-    try {
-      detection = active.detect(frame.canvas)
-    } catch {
-      // GPU delegate can die after a tab background/foreground cycle. Retry once
-      // on a CPU landmarker so a live quiz never loses the effect.
-      if (!gpuFailed) {
-        gpuFailed = true
-        try {
-          active = await withTimeout(getCpuLandmarker(), Math.min(12_000, remaining()), 'CPU face model deadline reached')
-          detection = active.detect(frame.canvas)
-        } catch {
-          detection = null
-        }
-      }
-    }
-    const raw = detection?.faceLandmarks?.[0]
-    if (!raw || raw.length < 400) continue
-    const points = raw.map((point) => frame.toImage(point.x, point.y))
-    const crop = planFaceCrop(points, img.width, img.height)
-    if (crop) return crop
-  }
-  return null
-}
-
 export async function generateVariants(dataUrl) {
   if (!processingSupported() || EFFECT_PRESETS.length < 3) return null
   const deadline = Date.now() + MAX_PROCESSING_MS
   const remaining = () => Math.max(0, deadline - Date.now())
   try {
-    const img = await withTimeout(loadImage(dataUrl), Math.min(8000, remaining()), 'Image load deadline reached')
-    const modelBudget = Math.min(MODEL_BUDGET_MS, remaining())
-    if (modelBudget <= 0) return null
-    const landmarker = await withTimeout(getLandmarker(), modelBudget, 'Face model load deadline reached')
-    const crop = await detectFace(landmarker, img, remaining)
-    if (!crop) return null
-
+    const img = await withTimeout(loadImage(dataUrl), Math.min(2500, remaining()), 'Image load deadline reached')
     const width = MAX_DIM
     const height = MAX_DIM
     const canvas = document.createElement('canvas')
@@ -275,13 +165,24 @@ export async function generateVariants(dataUrl) {
     canvas.height = height
     const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: false })
     if (!ctx) return null
-    ctx.fillStyle = '#0b0b10'
-    ctx.fillRect(0, 0, width, height)
-    ctx.drawImage(img, crop.ox, crop.oy, crop.side, crop.side, 0, 0, width, height)
 
-    // One worker round-trip for all three results. A cheaper mesh is attempted
-    // automatically on older phones if the normal mesh cannot finish promptly.
-    // A hard end-to-end deadline caps optional processing at 40 seconds.
+    const scale = Math.max(width / img.width, height / img.height)
+    const drawWidth = img.width * scale
+    const drawHeight = img.height * scale
+    ctx.drawImage(img, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight)
+
+    const modelBudget = Math.min(9000, remaining())
+    if (modelBudget <= 0) return null
+    // Detection itself is also inside a dedicated worker. MediaPipe's synchronous
+    // detect() call used to run on the browser UI thread and could visibly stall
+    // the room-join flow on slower phones.
+    const detectionBitmap = await createImageBitmap(canvas)
+    const landmarks = await detectLandmarksOffThread(detectionBitmap, width, height, modelBudget)
+    if (!landmarks || landmarks.length < 400) return null
+
+    // One additional worker round-trip creates all three variants. A cheaper mesh
+    // is attempted automatically on older phones if the normal mesh is too slow.
+    // The optional pipeline has an 18-second hard deadline; joining is non-blocking.
     let outputs = null
     for (const attempt of [
       { grid: PRIMARY_GRID, timeout: 4000 },
@@ -291,7 +192,7 @@ export async function generateVariants(dataUrl) {
       if (budget < 650) break
       try {
         const bitmap = await createImageBitmap(canvas)
-        outputs = await runWorkerBatch(bitmap, crop.points, width, height, attempt.grid, budget)
+        outputs = await runWorkerBatch(bitmap, landmarks, width, height, attempt.grid, budget)
         if (outputs.filter((item) => item?.blob instanceof Blob).length >= 3) break
       } catch {
         outputs = null
@@ -315,6 +216,11 @@ export async function generateVariants(dataUrl) {
 
 export function enqueueProcessing(playerKey, dataUrl, onDone) {
   if (!playerKey || !dataUrl) return Promise.resolve(null)
+  if (CACHE.has(playerKey)) {
+    const cached = CACHE.get(playerKey)
+    try { onDone?.(playerKey, cached) } catch {}
+    return Promise.resolve(cached)
+  }
   if (JOBS.has(playerKey)) return JOBS.get(playerKey)
   const job = generateVariants(dataUrl).then((result) => {
     if (result) CACHE.set(playerKey, result)
@@ -340,6 +246,9 @@ export function clearAll() {
     try { wk.terminate() } catch {}
   }
   ACTIVE_WORKERS.clear()
+  if (landmarkWorker) { try { landmarkWorker.terminate() } catch {}; landmarkWorker = null }
+  for (const request of landmarkRequests.values()) { clearTimeout(request.timer); request.reject(new Error('Face processing cancelled')) }
+  landmarkRequests.clear()
 }
 
 export const VARIANT_FOR_PLACE = EFFECT_PRESETS

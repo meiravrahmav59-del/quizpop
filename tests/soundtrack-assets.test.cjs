@@ -1,7 +1,6 @@
 'use strict';
-// Guards the rendered soundtrack layer: the loops must ship with the app, the
-// loop lengths must match the tempo grid, and the player must keep both the
-// gapless-loop path and the live-synth fallback.
+// Guards the real MP3 soundtrack: every game phase maps to a shipped, distinct
+// file, loops keep their measured tempo grid, and no generated melody fallback exists.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -47,9 +46,10 @@ assert.equal(meta.find((m) => m.name === 'event').bpm, 162);
 assert.equal(meta.find((m) => m.name === 'leaderboard').bpm, 108);
 assert.equal(meta.find((m) => m.name === 'leaderboard').bars, 8);
 assert.ok(meta.find((m) => m.name === 'leaderboard').seconds > 17, 'leaderboard suspense bed runs through the score reveal');
-assert.match(source, /const leaderboard = musicMode === 'leaderboard'/, 'leaderboard fallback has an explicit mode flag');
-assert.match(source, /const lobby = musicMode === 'idle'/, 'lobby and leaderboard fallback modes stay separate');
-assert.match(source, /QUIZPOP_LEADERBOARD/, 'leaderboard fallback has its own melody');
+assert.match(source, /const MUSIC_TRACK_OPTIONS = Object\.freeze\(/, 'five selectable MP3 tracks are listed');
+assert.match(source, /lobby: '\/audio\/lobby\.mp3'/, 'Lobby selection id maps to the correct file key');
+assert.match(source, /selectedTrackForMode\(mode\)/, 'each game phase resolves its selected MP3');
+assert.match(source, /const url = TRACK_URLS\[trackId\][\s\S]*new Audio\(url\)/, 'preview uses the chosen MP3');
 assert.match(source, /export function sfxFastest\(\)/, 'fastest-round musical bumper is available');
 
 // --- 2. Player wiring ------------------------------------------------------
@@ -64,12 +64,12 @@ assert.match(source, /function duckMusic\(/, 'music ducks under sound effects');
 assert.match(source, /function playEventMusic\(/, 'cinematic events get their own music layer');
 assert.match(source, /function stopEventMusic\(/, 'the event layer can be stopped cleanly');
 assert.match(source, /const EVENT_BED = /, 'the bed is ducked under the event sting');
-assert.match(source, /trackBuffers\.has\(nextMode\)/, 'rendered loop is preferred when available');
-assert.match(source, /Fallback: live synthesis/, 'live synth remains as a fallback');
-assert.match(source, /const QUIZPOP_THEME = \[/, 'original synth theme is preserved');
+assert.match(source, /trackBuffers\.has\(selectedTrack\)/, 'the selected MP3 loop starts when decoded');
+assert.match(source, /if \(trackBuffers\.has\(selectedTrack\)\) startTrack\(selectedTrack/, 'playback uses the selected MP3 only');
+assert.doesNotMatch(source, /function musicScheduler\(|const QUIZPOP_THEME|Fallback: live synthesis/, 'no generated melody fallback remains');
 const appSource = fs.readFileSync(path.join(root, 'client/src/App.jsx'), 'utf8');
 assert.match(appSource, /SFX\.playMusic\('leaderboard'\)/, 'the standings screen plays its own melody');
-assert.match(appSource, /setLeaderboardStep\(1\); try \{ SFX\.sfxLeaderboard\(\) \}/, 'leaderboard fires its one-shot sting exactly when the curtains open');
+assert.doesNotMatch(appSource, /SFX\.sfxLeaderboard\(\)/, 'leaderboard does not stack a second sting over its music bed');
 assert.doesNotMatch(appSource, /SFX\.playEventMusic\(activeEvent\.type\)/, 'cinematic event music is not layered over the event sting');
 
 // --- 3. Renderer -----------------------------------------------------------
@@ -80,4 +80,4 @@ assert.match(rs, /foldTail/, 'reverb tail is folded for a click-free loop');
 assert.doesNotMatch(rs, /https?:\/\//, 'renderer downloads nothing from the network');
 assert.doesNotMatch(rs, /kahoot/i, 'renderer contains no third-party material');
 
-process.stdout.write('PASS soundtrack assets exist, loop on the beat grid, and stay wired with a synth fallback.\n');
+process.stdout.write('PASS soundtrack assets exist, loop on the beat grid, and map to distinct MP3 choices without a synthetic melody fallback.\n');

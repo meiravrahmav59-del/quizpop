@@ -1,0 +1,22 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
+const server = fs.readFileSync(path.join(root, 'server/index.js'), 'utf8');
+const app = fs.readFileSync(path.join(root, 'client/src/App.jsx'), 'utf8');
+
+assert.match(server, /game\.questionIntroDurationMs = 5000/, 'server enforces an exact five-second intro for every question');
+assert.match(server, /game\.questionStartTime = game\.questionIntroUntil/, 'answer timer starts after the intro, not at question display');
+assert.match(server, /game\.questionIntroDurationMs \+ \(payload\.timeLimit \* 1000\)/, 'question timeout includes the five-second intro');
+assert.match(server, /const introMs = Math\.max\(0, Number\(game\.questionIntroDurationMs \|\| 0\)\)/, 'virtual players also wait for the intro');
+assert.match(server, /addBotTimer\(game, introMs \+ 1100/, 'courtroom bots wait for the question-only intro');
+assert.match(server, /responseMs < 0\) return reply\(\{ ok: false, reason: 'question_intro'/, 'server rejects answers before options are shown');
+const voteFn = server.slice(server.indexOf('function submitCourtVote'), server.indexOf('// Schedule one answer', server.indexOf('function submitCourtVote')));
+assert.match(voteFn, /Date\.now\(\) < Number\(game\.questionStartTime \|\| 0\)/, 'server rejects courtroom votes during the intro');
+assert.match(voteFn, /reason: 'question_intro'/, 'early courtroom vote returns a clear retry reason');
+assert.match(app, /const questionIntroEnabled = true/, 'five-second intro is always enabled');
+assert.doesNotMatch(app, /payload\.type === 'courtroom'\) return null/, 'courtroom questions are not excluded from the intro');
+assert.equal((app.match(/<QuestionOnlyStage intro=\{questionIntro\}/g) || []).length, 4, 'host/player regular and courtroom screens all show the question-only stage');
+assert.match(app, /שעון המענה מתחיל/, 'settings describe the delayed answer opening');
+console.log('PASS: all question types display the question alone for five seconds; players, bots and server answer/vote gates stay synchronized.');

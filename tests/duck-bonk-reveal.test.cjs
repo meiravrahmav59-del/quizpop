@@ -28,12 +28,12 @@ assert.ok(server.includes('if (original) p.avatarPhoto = original;'), 'server re
 assert.ok(app.includes('socket, connectionStatus]'), 'photo upload retries when the socket reconnects');
 assert.ok(server.includes('originalPhoto: sanitizeOriginalPortrait(source.avatarPhoto)'), 'podium only packages validated opted-in source photos');
 assert.ok(server.includes('originalPhoto: sanitizeOriginalPortrait(player.avatarPhoto)'), 'non-podium participant receives their source only in the private reveal');
-assert.ok(filters.includes('const MAX_DIM = 256') && filters.includes('const MAX_PROCESSING_MS = 40_000') && filters.includes('const MODEL_BUDGET_MS = 30_000') && filters.includes('{ grid: PRIMARY_GRID, timeout: 4000 }') && filters.includes('{ grid: FALLBACK_GRID, timeout: 2500 }'), 'face processing stays low resolution but allows a cold model download to finish');
-assert.ok(filters.includes('export function warmupLandmarker') && filters.includes('export function planFaceCrop'), 'face model warms up before submit and crops around the detected face');
-assert.ok(app.includes('warmupLandmarker') && app.includes("screen === 'player_join'"), 'the join screen starts the model download early');
-assert.ok(app.includes('ממשיכים בלי אפקט פנים'), 'a face-processing failure never blocks a player from joining');
+assert.ok(filters.includes('const MAX_DIM = 256') && filters.includes('const MAX_PROCESSING_MS = 18_000') && filters.includes('{ grid: PRIMARY_GRID, timeout: 4000 }') && filters.includes('{ grid: FALLBACK_GRID, timeout: 2500 }') && filters.includes('detectLandmarksOffThread'), 'face processing is lower resolution, detector and warp run in workers, and processing has an 18-second hard deadline');
+assert.ok(fs.existsSync(path.join(root, 'client/src/faceLandmarkerWorker.js')), 'face landmark detector worker is packaged');
+const joinBody = app.slice(app.indexOf('async function joinGame()'), app.indexOf('function answer(choice)'));
+assert.ok(joinBody.includes('const readyVariants = hasPhotoOptIn ? compactPhotoVariants(preparedVariants) : null') && !joinBody.includes('await enqueueProcessing'), 'joining sends available variants immediately and never waits for face processing');
 assert.ok(app.includes('setLeaderboardStep(7), intro + 5100'), 'leaderboard reveals five players one by one after the fastest-player callout');
-assert.ok(app.includes('setPodiumStage(3); try{ SFX.sfxWin() }catch{} }, 9950'), 'podium reveals third, second, then first with a dramatic pause');
+assert.ok(app.includes('setPodiumStage(3); try{ SFX.sfxWin() }catch{} }, 7680'), 'podium reveals third, second, then first with a dramatic pause');
 assert.doesNotMatch(app, /<DuckBonkReveal originalPhoto=\{player\.originalPhoto \|\| null\} funnyPhoto=\{player\.funnyPhoto\}/, 'final three-card podium does not launch three simultaneous duck scenes');
-assert.ok(app.includes('סלפי לאפקט מצחיק בסוף המשחק (אופציונלי)') && app.includes('ייתכן שהתמונה והגרסה המעובדת יוצגו למשתתפי החדר'), 'short photo consent explains possible room-wide display without a long warning block');
+assert.ok(app.includes('ייתכן שהתמונה והגרסה המעובדת יוצגו למשתתפי החדר'), 'photo consent explains possible room-wide display without revealing the gag');
 console.log('PASS duck reveal, opt-in source-photo flow, bounded face processing, and shorter score transitions.');

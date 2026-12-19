@@ -2,17 +2,15 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const cors = require('cors');
-const compression = require('compression');
 const path = require('path');
 const bcrypt = require('bcryptjs');
 const { v4: uuidv4 } = require('uuid');
 const db = require('./db');
 const crypto = require('node:crypto');
-const { calcPoints, createComboMilestonePayload, normalizePin, shouldShowLeaderboardAfterQuestion, getEscapeLockProgress, isCurrentPhase, cachedPhaseAdvance, awardRoundFastestBonus } = require('./game-utils');
+const { calcPoints, createComboMilestonePayload, normalizePin, shouldShowLeaderboardAfterQuestion, getEscapeLockProgress, isCurrentPhase, cachedPhaseAdvance } = require('./game-utils');
 const { getInstanceId } = require('./build-info');
 const { resolveCourtroomVotes, redactCourtroomReveal } = require('./courtroom-utils');
 const { pickBotIdentities, chooseBotAnswer, chooseBotVote, MAX_ROOM_PLAYERS } = require('./bot-players');
-const { normalizeReactionEmoji, canSendReaction } = require('./reaction-utils');
 
 const app = express();
 const START_PORT = Number(process.env.PORT || 3001);
@@ -22,20 +20,9 @@ let activePort = Number.isInteger(START_PORT) && START_PORT >= 1024 && START_POR
 const BUILD_ID = getInstanceId(path.resolve(__dirname, '..'));
 const INSTANCE_ID = `${process.pid}-${crypto.randomBytes(12).toString('hex')}`;
 app.use(cors());
-app.use(compression());
 app.use(express.json());
 app.get('/api/health', (_req, res) => res.set('Cache-Control', 'no-store').json({ ok: true, service: 'PsychoQuiz', port: activePort, instanceId: INSTANCE_ID, buildId: BUILD_ID, launchToken: process.env.PQ_LAUNCH_TOKEN || null, pid: process.pid, time: Date.now() }));
 app.get('/api/public-url', (_req, res) => {
-  // Cloud deployments set PUBLIC_URL explicitly (Caddy domain, Render URL,
-  // tunnel hostname). Render injects RENDER_EXTERNAL_URL on its own, so the QR
-  // code keeps pointing at the right place with zero configuration.
-  const configured = String(
-    process.env.PUBLIC_URL ||
-    process.env.PQ_PUBLIC_URL ||
-    process.env.RENDER_EXTERNAL_URL ||
-    (process.env.RENDER_EXTERNAL_HOSTNAME ? 'https://' + process.env.RENDER_EXTERNAL_HOSTNAME : '')
-  ).trim().replace(/\/$/, '');
-  if (configured) return res.json({ url: configured });
   try {
     const fs = require('fs');
     const domain = fs.readFileSync(path.join(__dirname, '..', 'ngrok_domain.txt'), 'utf8').trim().replace(/^https?:\/\//, '');
@@ -48,15 +35,7 @@ const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: '*', methods: ['GET', 'POST'] }, maxHttpBufferSize: 4 * 1024 * 1024 });
 
 const clientDist = path.join(__dirname, '..', 'client', 'dist');
-// The face model + wasm runtime are ~8MB compressed. Without a cache header a
-// phone re-downloads them on every reload, which is what made the face effect
-// fail on a cold join. Static media is safe to cache for a week.
-const CACHEABLE_STATIC = /[\\/](mediapipe|models|audio|face-filter-reference|fx-collage)[\\/]|\.(?:wasm|task|mp3|webp|woff2?)$/i;
-app.use(express.static(clientDist, {
-  setHeaders(res, filePath) {
-    if (CACHEABLE_STATIC.test(filePath)) res.setHeader('Cache-Control', 'public, max-age=604800');
-  },
-}));
+app.use(express.static(clientDist));
 
 const sessions = new Map(); // token -> userId
 const games = new Map(); // pin -> game
@@ -109,11 +88,11 @@ app.post('/api/logout', auth, (req, res) => { sessions.delete(req.token); res.js
 // Quizzes
 app.get('/api/quizzes', auth, (req, res) => res.json({ quizzes: db.listQuizzesByUser(req.user.id) }));
 app.post('/api/quizzes', auth, (req, res) => {
-  const { id, title, description, category, isPublic, questions } = req.body || {};
+  const { id, title, description, questions } = req.body || {};
   const norm = normalizeQuiz(questions);
   if (!String(title||'').trim()) return res.status(400).json({ error: 'חסר שם לחידון.' });
   if (norm.length === 0) return res.status(400).json({ error: 'החידון ריק. הוסף לפחות שאלה אחת.' });
-  const q = db.saveQuiz({ id: id || null, ownerId: req.user.id, title: String(title).trim().slice(0,80), description, category, isPublic: isPublic === true, questions: norm });
+  const q = db.saveQuiz({ id: id || null, ownerId: req.user.id, title: String(title).trim().slice(0,80), description, questions: norm });
   res.json({ quiz: q });
 });
 app.delete('/api/quizzes/:id', auth, (req, res) => { res.json({ ok: db.deleteQuiz(req.params.id, req.user.id) }); });
@@ -207,6 +186,13 @@ function sanitizeOriginalPortrait(value) {
 }
 
 function chooseRandom(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+const ALLOWED_MUSIC_TRACKS = new Set(['lobby', 'game', 'tension', 'leaderboard', 'victory']);
+const DEFAULT_MUSIC_TRACKS = Object.freeze({ idle: 'lobby', game: 'game', tension: 'tension', leaderboard: 'leaderboard', victory: 'victory' });
+function sanitizeMusicTrackSelections(value) {
+  const output = { ...DEFAULT_MUSIC_TRACKS };
+  if (value && typeof value === 'object') for (const mode of Object.keys(output)) if (ALLOWED_MUSIC_TRACKS.has(value[mode])) output[mode] = value[mode];
+  return output;
+}
 function pickWinnerFaceVariants(players, sourcePlayers) {
   const usedStyles = new Set();
   return players.map((player, index) => {
@@ -226,12 +212,12 @@ function pickWinnerFaceVariants(players, sourcePlayers) {
 function currentQuestionPayload(game) {
   const q = game.quiz[game.currentIndex]; if (!q) return null;
   const escapeProgress = getEscapeLockProgress(game.quiz, game.currentIndex);
-  return { index: game.currentIndex, total: game.quiz.length, ...escapeProgress, phaseId: game.phaseId || 0, type: q.type || 'classic', mode: game.mode, text: q.text, options: q.options.map(o => ({ text: o.text, color: o.color })), timeLimit: q.timeLimit||20, points: q.points||1000, startTime: game.questionStartTime, serverTime: Date.now(), imageUrl: q.imageUrl||'' };
+  return { index: game.currentIndex, total: game.quiz.length, ...escapeProgress, phaseId: game.phaseId || 0, type: q.type || 'classic', mode: game.mode, text: q.text, options: q.options.map(o => ({ text: o.text, color: o.color })), timeLimit: q.timeLimit||20, points: q.points||1000, startTime: game.questionStartTime, serverTime: Date.now(), musicTrackSelections: game.musicTrackSelections || DEFAULT_MUSIC_TRACKS, introDurationMs: Math.max(0, Number(game.questionStartTime || 0) - Date.now()), imageUrl: q.imageUrl||'' };
 }
 function playerQuestionPayload(game, player, payload = currentQuestionPayload(game)) {
   if (!payload) return null;
   if (payload.type === 'courtroom') {
-    return { index: payload.index, total: payload.total, lockIndex: payload.lockIndex, totalLocks: payload.totalLocks, phaseId: payload.phaseId, type: 'courtroom', mode: game.mode, text: payload.text, showQuestion: true, timeLimit: payload.timeLimit, points: 0, startTime: payload.startTime, serverTime: Date.now(), x2Active: false, players: Object.values(game.players).filter(candidate => candidate.connected && candidate.id !== player?.id).map(candidate => ({ id: candidate.id, name: candidate.name, avatar: candidate.avatar || '🙂' })) };
+    return { index: payload.index, total: payload.total, lockIndex: payload.lockIndex, totalLocks: payload.totalLocks, phaseId: payload.phaseId, type: 'courtroom', mode: game.mode, text: payload.text, showQuestion: true, timeLimit: payload.timeLimit, points: 0, startTime: payload.startTime, serverTime: Date.now(), musicTrackSelections: game.musicTrackSelections || DEFAULT_MUSIC_TRACKS, introDurationMs: Math.max(0, Number(payload.startTime || 0) - Date.now()), x2Active: false, players: Object.values(game.players).filter(candidate => candidate.connected && candidate.id !== player?.id).map(candidate => ({ id: candidate.id, name: candidate.name, avatar: candidate.avatar || '🙂' })) };
   }
   const showQuestion = game.showQuestionsOnDevices !== false;
   return {
@@ -241,11 +227,11 @@ function playerQuestionPayload(game, player, payload = currentQuestionPayload(ga
     // of the socket payload as well as hiding them in the UI.
     options: showQuestion ? payload.options : payload.options.map(option => ({ color: option.color })),
     timeLimit: payload.timeLimit, points: payload.points,
-    startTime: payload.startTime, serverTime: Date.now(), imageUrl: showQuestion ? payload.imageUrl : '',
+    startTime: payload.startTime, serverTime: Date.now(), musicTrackSelections: game.musicTrackSelections || DEFAULT_MUSIC_TRACKS, introDurationMs: Math.max(0, Number(payload.startTime || 0) - Date.now()), imageUrl: showQuestion ? payload.imageUrl : '',
     x2Active: !!player?.x2Active,
   };
 }
-function emitLobby(game) { io.to(game.pin).emit('lobby_update', { pin: game.pin, players: publicPlayers(game), quizTitle: game.quizTitle, questionCount: game.quiz.length, mode: game.mode, teams: teamScores(game) }); }
+function emitLobby(game) { io.to(game.pin).emit('lobby_update', { pin: game.pin, players: publicPlayers(game), quizTitle: game.quizTitle, questionCount: game.quiz.length, mode: game.mode, musicTrackSelections: game.musicTrackSelections || DEFAULT_MUSIC_TRACKS, teams: teamScores(game) }); }
 
 function clearBotTimers(game) {
   if (!Array.isArray(game.botTimers)) { game.botTimers = []; return; }
@@ -300,6 +286,9 @@ function submitCourtVote(game, voter, target) {
     const priorTarget = game.players[game.courtVotes[voter.id]];
     return { ok: false, reason: 'already_voted', locked: true, targetName: priorTarget?.name || '' };
   }
+  if (Date.now() < Number(game.questionStartTime || 0)) {
+    return { ok: false, reason: 'question_intro', remainingMs: Math.max(0, Number(game.questionStartTime || 0) - Date.now()) };
+  }
   if (!target || !target.connected || target.id === voter.id) return { ok: false, reason: 'invalid_target' };
   game.courtVotes = game.courtVotes || {};
   game.courtVotes[voter.id] = target.id;
@@ -319,10 +308,11 @@ function scheduleBotAnswers(game) {
   if (!question) return;
   const bots = Object.values(game.players).filter(player => player.isBot && player.connected);
   if (!bots.length) return;
+  const introMs = Math.max(0, Number(game.questionIntroDurationMs || 0));
 
   if (question.type === 'courtroom') {
     for (const bot of bots) {
-      addBotTimer(game, 1100 + Math.random() * 3100, () => {
+      addBotTimer(game, introMs + 1100 + Math.random() * 3100, () => {
         if (!game.players[bot.id] || game.status !== 'question' || game.currentIndex !== questionIndex || (game.phaseId || 0) !== phaseId) return;
         if (game.courtVotes?.[bot.id]) return;
         const target = chooseBotVote(game.players, bot.id);
@@ -345,7 +335,7 @@ function scheduleBotAnswers(game) {
       ? 0.82 + Math.random() * 0.12
       : 0.12 + Math.random() * 0.7;
     const delay = Math.min(limitMs - 900, 700 + fraction * (limitMs - 1400));
-    addBotTimer(game, delay, () => {
+    addBotTimer(game, introMs + delay, () => {
       if (!game.players[bot.id] || game.status !== 'question' || game.currentIndex !== questionIndex || (game.phaseId || 0) !== phaseId) return;
       if (game.answers[bot.id]) return;
       const responseMs = Math.max(250, Math.min(limitMs, Date.now() - game.questionStartTime));
@@ -487,12 +477,6 @@ function finishCourtroomQuestion(game) {
   const verdict = resolveCourtroomVotes(game.courtVotes || {}, game.players, Math.random);
   const targetId = verdict.targetId;
   const target = targetId ? game.players[targetId] : null;
-  // How hard the crowd came down on the accused decides how strong the warp is:
-  // a lone accusation gets a light squash, a near-unanimous vote the full melt.
-  const voteShare = verdict.totalVotes > 0 ? verdict.votes / verdict.totalVotes : 0;
-  const accusationLevel = !verdict.totalVotes
-    ? 0
-    : Math.max(1, Math.min(5, Math.round((voteShare * 4) + (verdict.tie ? 0 : 1))));
 
   let photo = null;
   let funnyPhoto = null;
@@ -501,9 +485,7 @@ function finishCourtroomQuestion(game) {
     const variants = Object.entries(target.photoVariants || {}).filter(([, value]) => typeof value === 'string' && value.startsWith('data:image/webp;base64,'));
     if (variants.length) {
       photo = target.avatarPhoto;
-      // Deterministic severity: the same accusation strength always shows the
-      // same warp for that participant, and more votes pick a stronger variant.
-      [funnyStyle, funnyPhoto] = variants[Math.min(variants.length - 1, Math.max(0, accusationLevel - 1))];
+      [funnyStyle, funnyPhoto] = chooseRandom(variants);
     } else {
       // The meme variants may still be cooking on a slow phone. Show the
       // consented portrait anyway so the client can warp it with CSS instead
@@ -525,9 +507,6 @@ function finishCourtroomQuestion(game) {
     funnyPhoto,
     funnyStyle,
     hasPhotoConsent: !!(target?.photoConsent === true && photo && funnyPhoto),
-    accusationLevel,
-    voteShare,
-    voteCount: verdict.votes,
     phaseId: game.phaseId,
     questionNumber: game.currentIndex + 1,
     totalQuestions: game.quiz.length,
@@ -556,7 +535,12 @@ function startQuestion(game) {
   // votes from an earlier courtroom question could lock a later one.
   game.courtVotes = {};
   game.courtroomReveal = null;
-  game.questionStartTime = Date.now();
+  const question = game.quiz[game.currentIndex];
+  // Every question type gets the same five-second question-only intro.
+  // The answer clock and the server-side answer window begin only afterwards.
+  game.questionIntroDurationMs = 5000;
+  game.questionIntroUntil = Date.now() + game.questionIntroDurationMs;
+  game.questionStartTime = game.questionIntroUntil;
   const payload = currentQuestionPayload(game);
   if (!payload) return endGame(game);
   const questionsLeft = game.quiz.length - game.currentIndex; // includes current
@@ -566,7 +550,7 @@ function startQuestion(game) {
     if (p.socketId) io.to(p.socketId).emit('question_show_player', { ...playerQuestionPayload(game, p, payload), finalPhase });
   }
   if (finalPhase) io.to(game.pin).emit('final_phase', finalPhase);
-  game.timer = setTimeout(() => finishQuestion(game), (payload.timeLimit * 1000) + 700);
+  game.timer = setTimeout(() => finishQuestion(game), game.questionIntroDurationMs + (payload.timeLimit * 1000) + 700);
   scheduleBotAnswers(game);
 }
 
@@ -575,8 +559,6 @@ function endGame(game) {
   clearBotTimers(game);
   game.status = 'podium';
   game.phaseId = (game.phaseId || 0) + 1;
-  // The final round may end without a leaderboard, so pay its speed bonus here.
-  awardRoundFastestBonus(game.players, game.roundFastest);
   for (const player of Object.values(game.players)) { player.pendingBonus = null; player.x2Active = false; }
   const ranked = publicPlayers(game);
   // Only the top three receive one already-processed, random funny portrait. The original portrait is included only for an opted-in reveal; variant maps stay server-side.
@@ -629,12 +611,12 @@ function maybeFinishEarly(game) {
 }
 
 io.on('connection', (socket) => {
-  const onHostCreate = ({ quiz, title, quizTitle, options, mode, randomize, randomizeAnswers, lateJoin, ownerId, quizId, hostToken, probeToken, showQuestionsOnDevices } = {}) => {
+  const onHostCreate = ({ quiz, title, quizTitle, options, mode, randomize, randomizeAnswers, lateJoin, ownerId, quizId, hostToken, probeToken, showQuestionsOnDevices, questionIntroEnabled, musicTrackSelections } = {}) => {
     try {
-      const opts = options || { mode, randomize, randomizeAnswers, lateJoin, ownerId, showQuestionsOnDevices };
+      const opts = options || { mode, randomize, randomizeAnswers, lateJoin, ownerId, showQuestionsOnDevices, questionIntroEnabled, musicTrackSelections };
       const normalized = normalizeQuiz(quiz);
       if (normalized.length === 0) return socket.emit('error_msg', { message: 'החידון ריק. הוסף לפחות שאלה אחת.' });
-      const mode2 = ['classic','team','escape','fast'].includes(opts?.mode) ? opts.mode : 'classic';
+      const mode2 = ['classic','team','practice','escape'].includes(opts?.mode) ? opts.mode : 'classic';
       let finalQuiz = normalized;
       if (opts?.randomize) finalQuiz = shuffle(finalQuiz);
       if (opts?.randomizeAnswers) {
@@ -647,6 +629,8 @@ io.on('connection', (socket) => {
         quiz: finalQuiz, players: {}, status: 'lobby', currentIndex: -1, answers: {}, questionStartTime: null, timer: null, phaseId: 0, roundFastest: null, roundStartQuestion: 1, roundRanksBefore: null, lastAdvance: null,
         mode: mode2, lateJoin: !!opts?.lateJoin, teamCount: Math.min(6, Math.max(2, Number(opts?.teamCount)||2)),
         showQuestionsOnDevices: (opts?.showQuestionsOnDevices ?? showQuestionsOnDevices) !== false,
+        questionIntroEnabled: true,
+        musicTrackSelections: sanitizeMusicTrackSelections(opts?.musicTrackSelections ?? musicTrackSelections),
         courtVotes: {}, courtroomReveal: null, botTimers: [],
         randomizeAnswers: !!opts?.randomizeAnswers,
         ownerId: opts?.ownerId || null, quizId: quizId || null,
@@ -705,28 +689,6 @@ io.on('connection', (socket) => {
 
     emitLobby(game);
     reply({ ok: true, added: created.length, bots: created.map(player => ({ id: player.id, name: player.name, avatar: player.avatar })) });
-  });
-
-  // Lightweight live reactions: players can hype the room without changing
-  // scores or game state. The server validates room membership and throttles
-  // each socket so a single phone cannot flood the host display.
-  socket.on('player_reaction', (payload = {}) => {
-    // Ignore malformed client payloads instead of letting destructuring a null
-    // value throw inside the Socket.IO event callback.
-    const { emoji } = payload && typeof payload === 'object' ? payload : {};
-    const { pin, role, playerId } = socket.data || {};
-    if (role !== 'player' || !pin || !playerId) return;
-    const game = games.get(pin);
-    if (!game || !game.hostSocketId) return;
-    const player = game.players[playerId];
-    if (!player || player.socketId !== socket.id || player.connected === false || player.isBot) return;
-    const reaction = normalizeReactionEmoji(emoji);
-    const now = Date.now();
-    if (!reaction || !canSendReaction(socket.data.lastReactionAt, now)) return;
-    socket.data.lastReactionAt = now;
-    io.to(game.hostSocketId).emit('player_reaction', {
-      id: uuidv4(), emoji: reaction, name: String(player.name || 'שחקן').slice(0, 24), playerId, at: now,
-    });
   });
 
   // Used only by the launcher's local-to-public Socket.IO canary test.
@@ -924,6 +886,7 @@ io.on('connection', (socket) => {
     const idx = Number(choice);
     if (!Number.isInteger(idx) || idx < 0 || idx >= q.options.length) return reply({ ok: false, reason: 'invalid_choice' });
     const responseMs = Date.now() - game.questionStartTime;
+    if (responseMs < 0) return reply({ ok: false, reason: 'question_intro', remainingMs: Math.abs(responseMs) });
     if (responseMs > (q.timeLimit*1000 + 650)) return reply({ ok: false, reason: 'too_late' });
     game.answers[pid] = { choice: idx, responseMs };
     if (game.hostSocketId) io.to(game.hostSocketId).emit('answer_count', { count: Object.keys(game.answers).length, total: Object.values(game.players).filter(p=>p.connected).length });
@@ -973,8 +936,6 @@ io.on('connection', (socket) => {
       if (!finalQuestion && shouldShowLeaderboardAfterQuestion(questionNumber, 3, game.quiz.length)) {
         game.status = 'leaderboard';
         game.phaseId = (game.phaseId || 0) + 1;
-        // The quickest correct answer across the round collects a one-time +250.
-        awardRoundFastestBonus(game.players, game.roundFastest);
         const lbPlayers = publicPlayers(game);
         const before = game.roundRanksBefore || game.ranksBefore || {};
         lbPlayers.forEach((pl, i) => { pl.rank = i + 1; pl.rankChange = before[pl.id] ? (before[pl.id] - (i + 1)) : 0; });
