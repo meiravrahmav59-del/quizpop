@@ -1,0 +1,8 @@
+{
+  "appId": "com.quizpop.app",
+  "appName": "QUIZPOP",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": true
+  }
+}

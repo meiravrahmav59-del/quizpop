@@ -1,0 +1,256 @@
+/* QUIZPOP — Cinematic image and color-system upgrade.
+   Uses the neutral podium artwork as a live background; names, faces and scores
+   remain React-rendered data and are never baked into the artwork. */
+:root {
+  --qp-night: #070b1d;
+  --qp-midnight: #10152e;
+  --qp-plum: #26133e;
+  --qp-gold: #ffd777;
+  --qp-gold-soft: rgba(255, 215, 119, .52);
+  --qp-cyan: #8deaff;
+}
+
+/* Final podium: replace the flat purple stage with the matching live-safe art. */
+.quizpop-podium-shell {
+  min-height: 100dvh;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 190, 70, .14), transparent 42%),
+    radial-gradient(ellipse at 12% 70%, rgba(45, 100, 220, .16), transparent 36%),
+    linear-gradient(145deg, #070b1d 0%, #12132d 52%, #1c0e30 100%) !important;
+}
+.quizpop-podium-shell .screen {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 1320px);
+  margin-inline: auto;
+}
+.quizpop-podium-shell .title {
+  color: #fff3c7 !important;
+  text-shadow: 0 3px 0 rgba(0,0,0,.42), 0 0 24px rgba(255, 190, 72, .42), 0 0 54px rgba(104, 79, 255, .22) !important;
+}
+.quizpop-podium-shell .subtitle {
+  color: rgba(255, 236, 190, .86) !important;
+  text-shadow: 0 2px 12px rgba(0,0,0,.65);
+}
+.quizpop-podium-shell .stage {
+  width: min(1180px, 97vw);
+  min-height: clamp(500px, 66vh, 700px);
+  padding: 20px 16px 16px;
+  border: 1px solid rgba(255, 219, 137, .58);
+  border-radius: 26px;
+  background-color: #080d21;
+  background-image:
+    linear-gradient(180deg, rgba(5, 8, 25, .12) 0%, rgba(5, 8, 25, .26) 54%, rgba(5, 8, 25, .72) 100%),
+    url('/assets/cinematic/quizpop-victory-podium-empty.webp');
+  background-size: cover, cover;
+  background-position: center, center;
+  background-repeat: no-repeat;
+  box-shadow: 0 26px 90px rgba(0,0,0,.56), 0 0 0 1px rgba(255,255,255,.06), 0 0 42px rgba(255,190,70,.13);
+  overflow: hidden;
+  isolation: isolate;
+}
+.quizpop-podium-shell .stage::before,
+.quizpop-podium-shell .stage::after { display: none !important; }
+.quizpop-podium-shell .stage-spot { z-index: 0; opacity: .65; }
+.quizpop-podium-shell .stage-floor {
+  z-index: 5;
+  height: 18px;
+  margin-top: -18px;
+  border-top: 1px solid rgba(255, 225, 151, .72);
+  background: linear-gradient(180deg, rgba(255,220,125,.3), rgba(8,10,28,.65));
+  box-shadow: 0 -4px 28px rgba(255, 196, 66, .2);
+}
+.quizpop-podium-shell .podium-spotlight-layout {
+  z-index: 4;
+  min-height: min(66vh, 610px);
+  align-items: center;
+}
+.quizpop-podium-shell .podium-spotlight-card.is-current {
+  padding: clamp(14px, 2.2vw, 24px);
+  border: 1px solid rgba(255, 222, 145, .48);
+  border-radius: 28px;
+  background: linear-gradient(145deg, rgba(8, 13, 34, .88), rgba(33, 16, 54, .74));
+  box-shadow: 0 22px 66px rgba(0,0,0,.46), 0 0 44px rgba(255, 194, 74, .18), inset 0 1px 0 rgba(255,255,255,.16);
+  backdrop-filter: blur(10px);
+}
+.quizpop-podium-shell .podium-mini-card {
+  border-color: rgba(255, 220, 135, .48);
+  background: linear-gradient(135deg, rgba(9, 15, 37, .92), rgba(47, 25, 63, .82));
+  box-shadow: 0 12px 30px rgba(0,0,0,.36), inset 0 1px 0 rgba(255,255,255,.12);
+}
+.quizpop-podium-shell .podium-mini-copy span { color: #ffe39a; }
+
+/* When all three winners are shown, line up the live cards over the three empty plaques. */
+.quizpop-podium-shell .podium-reveal-row {
+  position: absolute;
+  z-index: 4;
+  inset: 13% 5% 8%;
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1.12fr) minmax(0,1fr);
+  align-items: center;
+  gap: clamp(8px, 1.8vw, 22px);
+}
+.quizpop-podium-shell .podium-reveal {
+  width: 100%;
+  max-width: 270px;
+  justify-self: center;
+  padding: clamp(8px, 1.2vw, 14px) clamp(6px, 1vw, 12px);
+  border: 1px solid rgba(255, 222, 145, .42);
+  border-radius: 20px;
+  background: linear-gradient(160deg, rgba(5, 10, 27, .82), rgba(24, 16, 44, .66));
+  box-shadow: 0 14px 38px rgba(0,0,0,.44), 0 0 28px rgba(255,195,72,.12), inset 0 1px 0 rgba(255,255,255,.12);
+  backdrop-filter: blur(8px);
+}
+.quizpop-podium-shell .podium-medal { font-size: clamp(25px, 3.3vw, 40px); margin-bottom: 5px; }
+.quizpop-podium-shell .podium-photo-frame {
+  width: clamp(66px, 8vw, 102px);
+  border-radius: 17px;
+  border-color: rgba(255, 229, 169, .92);
+  box-shadow: 0 0 0 3px rgba(255, 214, 108, .12), 0 0 28px rgba(255, 194, 65, .25);
+}
+.quizpop-podium-shell .podium-rank-1 .podium-photo-frame { width: clamp(82px, 9.5vw, 122px); }
+.quizpop-podium-shell .podium-player-name {
+  color: #fff5d9;
+  font-size: clamp(14px, 1.85vw, 22px);
+  text-shadow: 0 2px 9px rgba(0,0,0,.85);
+}
+.quizpop-podium-shell .podium-player-score { color: #ffe4a1; font-size: clamp(11px, 1.35vw, 15px); }
+.quizpop-podium-shell .podium-rank-1 .podium-player-name { color: #ffe47b; }
+.quizpop-podium-shell .podium-column { display: none !important; }
+.quizpop-podium-shell .host-controls .btn {
+  border: 1px solid rgba(255, 224, 154, .42);
+  background: linear-gradient(135deg, #6b3a9a, #2a1b50);
+  color: #fff;
+  box-shadow: 0 5px 0 rgba(0,0,0,.28), 0 0 24px rgba(174, 120, 255, .22);
+}
+.quizpop-podium-shell .host-controls .btn-pink {
+  background: linear-gradient(135deg, #d34b9b, #74306f);
+}
+
+/* Leaderboard becomes a broadcast screen in the same midnight / gold studio. */
+.quiz-board-stage {
+  background:
+    radial-gradient(ellipse at 50% 7%, rgba(255, 193, 74, .16), transparent 35%),
+    radial-gradient(ellipse at 8% 82%, rgba(35, 118, 225, .18), transparent 32%),
+    radial-gradient(ellipse at 92% 78%, rgba(169, 74, 220, .16), transparent 34%),
+    linear-gradient(145deg, #070b1c 0%, #11142b 52%, #1b0c2b 100%) !important;
+}
+.quiz-board-stage::before {
+  opacity: .16;
+  background-image: linear-gradient(135deg, transparent 48%, rgba(255, 221, 147, .16) 49%, transparent 50%);
+  background-size: 54px 54px;
+}
+.quiz-board-curtain {
+  background-color: #101329;
+  background-image:
+    linear-gradient(90deg, rgba(0,0,0,.42), transparent 15%, rgba(255,255,255,.055) 26%, transparent 42%, rgba(0,0,0,.28) 58%, transparent 75%, rgba(255,255,255,.04) 86%, rgba(0,0,0,.34)),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.026) 0 8px, rgba(0,0,0,.08) 9px 22px),
+    linear-gradient(180deg, #48234f 0%, #241536 52%, #0b1024 100%);
+  box-shadow: inset 0 0 50px rgba(0,0,0,.52), 0 0 34px rgba(0,0,0,.54);
+}
+.quiz-board-curtain.left { border-right-color: rgba(255, 220, 135, .88); }
+.quiz-board-curtain.right { border-left-color: rgba(255, 220, 135, .88); }
+.quizpop-board .quiz-board-header h2 {
+  color: #fff1c7;
+  text-shadow: 0 3px 0 rgba(0,0,0,.4), 0 0 28px rgba(255,195,72,.28);
+}
+.quizpop-board .quiz-board-row {
+  border: 1px solid rgba(218, 198, 255, .19);
+  background: linear-gradient(110deg, rgba(12, 18, 43, .92), rgba(34, 21, 55, .78));
+  box-shadow: 0 10px 30px rgba(0,0,0,.26), inset 0 1px 0 rgba(255,255,255,.09);
+  backdrop-filter: blur(8px);
+}
+.quizpop-board .quiz-board-row.rank-1 {
+  border-color: rgba(255, 215, 110, .78);
+  background: linear-gradient(100deg, rgba(125, 77, 18, .56), rgba(30, 25, 55, .82));
+  box-shadow: 0 0 0 1px rgba(255,215,110,.13), 0 12px 34px rgba(0,0,0,.28);
+}
+.quizpop-board .quiz-board-row.is-me { outline-color: #ffe19a; }
+.quizpop-board .quiz-board-total b,
+.quizpop-board .quiz-my-rank strong,
+.quizpop-board .quiz-fastest-round strong { color: #ffe28c; }
+.quizpop-board .quiz-board-player span { color: #a9eaff; }
+.quizpop-board .quiz-fastest-round {
+  border-color: rgba(255, 218, 132, .5);
+  background: linear-gradient(100deg, rgba(112, 70, 18, .32), rgba(14, 22, 47, .75));
+  box-shadow: 0 10px 28px rgba(0,0,0,.24);
+}
+.quizpop-board .quiz-board-next {
+  color: #1a1730;
+  background: linear-gradient(180deg, #fff2bd, #e9b84c);
+  box-shadow: 0 5px 0 #8e6322, 0 12px 28px rgba(0,0,0,.28), 0 0 25px rgba(255,210,100,.16);
+}
+
+/* Answer reveal: preserve the four-option chart and count-up behavior, polish its stage. */
+.quizpop-host-reveal {
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(255, 193, 74, .17), transparent 42%),
+    radial-gradient(ellipse at 10% 85%, rgba(36, 112, 210, .12), transparent 35%),
+    linear-gradient(145deg, #070b1d, #12152d 55%, #1c0d2d) !important;
+}
+.quizpop-host-reveal > div[style*="min-height"] > div:first-child {
+  color: #fff3d1 !important;
+  background: linear-gradient(110deg, rgba(9,15,35,.98), rgba(36,20,55,.98)) !important;
+  border-bottom: 1px solid rgba(255, 221, 144, .6);
+  box-shadow: 0 8px 30px rgba(0,0,0,.28), inset 0 -1px 0 rgba(255,255,255,.08) !important;
+}
+.quizpop-host-reveal > div[style*="min-height"] > div:nth-child(2) > div {
+  color: #21162b !important;
+  background: linear-gradient(180deg, #fff1b8, #e7b64e) !important;
+  border: 1px solid rgba(255,255,255,.78);
+  border-radius: 999px !important;
+  box-shadow: 0 4px 0 #956322, 0 10px 28px rgba(0,0,0,.25) !important;
+}
+.quizpop-host-reveal .quiz-reveal-response-meta { color: #f5e4bb; }
+.quizpop-host-reveal .quiz-reveal-option {
+  border: 1px solid rgba(255,255,255,.22);
+  border-radius: 18px;
+  box-shadow: 0 12px 28px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.16);
+  backdrop-filter: blur(8px);
+}
+.quizpop-host-reveal .quiz-reveal-option.c0 { background: linear-gradient(145deg, #8c2448, #3b152f) !important; }
+.quizpop-host-reveal .quiz-reveal-option.c1 { background: linear-gradient(145deg, #1764a9, #142a54) !important; }
+.quizpop-host-reveal .quiz-reveal-option.c2 { background: linear-gradient(145deg, #a56d11, #4e3214) !important; color: #fff !important; }
+.quizpop-host-reveal .quiz-reveal-option.c3 { background: linear-gradient(145deg, #16784d, #103d3a) !important; color: #fff !important; }
+.quizpop-host-reveal .quiz-reveal-option.is-correct {
+  outline: 2px solid #fff0b1;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 4px rgba(255, 216, 111, .34), 0 14px 38px rgba(0,0,0,.38), 0 0 32px rgba(255,210,95,.2);
+}
+.quizpop-host-reveal .quiz-reveal-bar { background: rgba(5, 8, 24, .62); }
+.quizpop-host-reveal .quiz-reveal-bar-fill { background: linear-gradient(90deg, #fff, #ffe08a); box-shadow: 0 0 15px rgba(255,224,130,.5); }
+.quizpop-host-reveal .quiz-reveal-numbers { color: #fff1c9; }
+
+/* Mobile: keep all three live results readable and avoid cropping the wide artwork. */
+@media (max-width: 680px) {
+  .quizpop-podium-shell .stage {
+    min-height: 590px;
+    padding: 12px 5px 10px;
+    background-image:
+      linear-gradient(180deg, rgba(5,8,25,.08), rgba(5,8,25,.58) 42%, rgba(5,8,25,.84)),
+      url('/assets/cinematic/quizpop-victory-podium-empty.webp');
+    background-size: 100% auto, 100% auto;
+    background-position: center, center 8%;
+  }
+  .quizpop-podium-shell .podium-reveal-row {
+    inset: 27% 1.5% 7%;
+    gap: 5px;
+    align-items: center;
+  }
+  .quizpop-podium-shell .podium-reveal { padding: 7px 3px; border-radius: 13px; }
+  .quizpop-podium-shell .podium-medal { font-size: 22px; }
+  .quizpop-podium-shell .podium-photo-frame { width: clamp(48px, 17vw, 66px); border-width: 2px; border-radius: 12px; }
+  .quizpop-podium-shell .podium-rank-1 .podium-photo-frame { width: clamp(58px, 19vw, 76px); }
+  .quizpop-podium-shell .podium-player-name { font-size: clamp(11px, 3.1vw, 15px); }
+  .quizpop-podium-shell .podium-player-score { font-size: 10px; margin-bottom: 3px; }
+  .quizpop-podium-shell .podium-spotlight-layout { padding: 0 4px; }
+  .quizpop-podium-shell .podium-spotlight-card.is-current { padding: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quizpop-podium-shell .stage *,
+  .quizpop-podium-shell .stage *::before,
+  .quizpop-podium-shell .stage *::after { scroll-behavior: auto; }
+}

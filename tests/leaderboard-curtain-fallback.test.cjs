@@ -1,0 +1,15 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
+const app = fs.readFileSync(path.join(root, 'client/src/App.jsx'), 'utf8');
+const coreCss = fs.readFileSync(path.join(root, 'client/src/index.css'), 'utf8');
+const artCss = fs.readFileSync(path.join(root, 'client/src/cinematic-art-pack-v4.css'), 'utf8');
+assert.equal((app.match(/style=\{leaderboardStep >= 1 \? \{ transform: 'translateX\(-102%\)' \} : undefined\}/g) || []).length, 2, 'host and player curtains have explicit open-state transforms');
+assert.equal((app.match(/style=\{leaderboardStep >= 1 \? \{ transform: 'translateX\(102%\)' \} : undefined\}/g) || []).length, 2, 'both right curtains have explicit open-state transforms');
+assert.match(app, /setTimeout\(\(\) => setLeaderboardStep\(1\), intro\)/, 'leaderboard still runs its timed opening sequence');
+assert.match(app, /setTimeout\(\(\) => setLeaderboardStep\(7\), intro \+ 3900\)/, 'all leaderboard ranks eventually unlock the next button');
+assert.match(artCss, /prefers-reduced-motion:[\s\S]*?translateX\(-102%\)[\s\S]*?translateX\(102%\)/, 'reduced motion disables animation but still places both curtains offscreen');
+assert.match(coreCss, /quiz-board-curtain\.left[\s\S]*?quiz-board-curtain\.right/, 'base drape styles remain present');
+console.log('PASS: both leaderboard curtains open in normal and reduced-motion environments, and the rank reveal sequence advances.');

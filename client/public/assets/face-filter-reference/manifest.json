@@ -1,0 +1,158 @@
+{
+  "title": "30 Face Distortion References",
+  "description": "30 AI-generated visual examples of facial geometry distortions only. No glasses, hats, crowns, animal overlays, laser effects, or decorative accessories are included.",
+  "usage_note_he": "אלה תמונות המחשה של עיוותי פנים. הן אינן פילטרים מוכנים להלבשה על תמונת שחקן. כדי לעוות תמונת שחקן אמיתית, יש לממש Face Mesh/Warp ולבחור באקראי אחד מ-30 סוגי העיוותים. התמונות משמשות כהשראה חזותית לתוצאה הרצויה.",
+  "selection": "Choose one distortion type randomly per reveal, without repeating until the set has been exhausted if desired.",
+  "assets": [
+    {
+      "id": 1,
+      "file": "01_wide_grin.webp",
+      "description_he": "חיוך רחב במיוחד"
+    },
+    {
+      "id": 2,
+      "file": "02_round_oversized_eyes.webp",
+      "description_he": "עיניים עגולות וגדולות"
+    },
+    {
+      "id": 3,
+      "file": "03_puffed_lips.webp",
+      "description_he": "שפתיים מנופחות"
+    },
+    {
+      "id": 4,
+      "file": "04_wide_cheek_smile.webp",
+      "description_he": "לחיים רחבות וחיוך מתוח"
+    },
+    {
+      "id": 5,
+      "file": "05_oversized_nose.webp",
+      "description_he": "אף מוגדל מאוד"
+    },
+    {
+      "id": 6,
+      "file": "06_giant_forehead_narrow_chin.webp",
+      "description_he": "מצח מוגדל וסנטר צר"
+    },
+    {
+      "id": 7,
+      "file": "07_upturned_nose.webp",
+      "description_he": "אף מורם ומוגדל"
+    },
+    {
+      "id": 8,
+      "file": "08_long_nose_face.webp",
+      "description_he": "אף ארוך ומוארך"
+    },
+    {
+      "id": 9,
+      "file": "09_narrow_long_face.webp",
+      "description_he": "פנים צרות וארוכות"
+    },
+    {
+      "id": 10,
+      "file": "10_tall_forehead_surprised.webp",
+      "description_he": "מצח גבוה ועיניים מופתעות"
+    },
+    {
+      "id": 11,
+      "file": "11_stretched_vertical_face.webp",
+      "description_he": "מתיחה אנכית של הפנים"
+    },
+    {
+      "id": 12,
+      "file": "12_wide_lower_face.webp",
+      "description_he": "חלק תחתון רחב של הפנים"
+    },
+    {
+      "id": 13,
+      "file": "13_double_chin.webp",
+      "description_he": "סנטר כפול מוגזם"
+    },
+    {
+      "id": 14,
+      "file": "14_long_open_mouth.webp",
+      "description_he": "פה מוארך ופתוח"
+    },
+    {
+      "id": 15,
+      "file": "15_wide_round_cheeks.webp",
+      "description_he": "לחיים עגולות ורחבות"
+    },
+    {
+      "id": 16,
+      "file": "16_oversized_eyes_pout.webp",
+      "description_he": "עיניים גדולות ושפתיים מכווצות"
+    },
+    {
+      "id": 17,
+      "file": "17_flattened_smile.webp",
+      "description_he": "פנים שטוחות וחיוך רחב"
+    },
+    {
+      "id": 18,
+      "file": "18_narrow_pout.webp",
+      "description_he": "פנים צרות ושפתיים מכווצות"
+    },
+    {
+      "id": 19,
+      "file": "19_inflated_lower_face.webp",
+      "description_he": "ניפוח הלחיים והלסת"
+    },
+    {
+      "id": 20,
+      "file": "20_asymmetric_smile.webp",
+      "description_he": "חיוך א-סימטרי"
+    },
+    {
+      "id": 21,
+      "file": "21_narrow_pointed_face.webp",
+      "description_he": "פנים צרות עם סנטר מחודד"
+    },
+    {
+      "id": 22,
+      "file": "22_drooping_lower_face.webp",
+      "description_he": "פה וסנטר שמוטים"
+    },
+    {
+      "id": 23,
+      "file": "23_elongated_open_mouth.webp",
+      "description_he": "פה ולשון מוארכים"
+    },
+    {
+      "id": 24,
+      "file": "24_asymmetric_eye_warp.webp",
+      "description_he": "עיוות לא סימטרי של העיניים"
+    },
+    {
+      "id": 25,
+      "file": "25_oversized_jaw.webp",
+      "description_he": "לסת וסנטר מוגדלים"
+    },
+    {
+      "id": 26,
+      "file": "26_big_eyes_small_pout.webp",
+      "description_he": "עיניים גדולות ושפתיים קטנות"
+    },
+    {
+      "id": 27,
+      "file": "27_extreme_wide_grin.webp",
+      "description_he": "חיוך רחב קיצוני"
+    },
+    {
+      "id": 28,
+      "file": "28_compressed_brow_face.webp",
+      "description_he": "מצח וגבות מכווצים"
+    },
+    {
+      "id": 29,
+      "file": "29_puffed_cheeks.webp",
+      "description_he": "לחיים מנופחות"
+    },
+    {
+      "id": 30,
+      "file": "30_spiral_face_warp.webp",
+      "description_he": "עיוות ספירלי של הפנים"
+    }
+  ]
+}

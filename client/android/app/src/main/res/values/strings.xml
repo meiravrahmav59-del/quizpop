@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">QUIZPOP</string>
+    <string name="title_activity_main">QUIZPOP</string>
+    <string name="package_name">com.quizpop.app</string>
+    <string name="custom_url_scheme">com.quizpop.app</string>
+</resources>

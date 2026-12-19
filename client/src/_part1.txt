@@ -1,0 +1,93 @@
+﻿import { useEffect, useRef, useState } from 'react'
+import { io } from 'socket.io-client'
+import './index.css'
+import { evaluatePersonalEvents, evaluateCrowdEvents, pickTopEvents, makeEvent, EVENT } from './eventDirector'
+import FxCanvas from './FxCanvas'
+import ThreeFx from './ThreeFx'
+import { getComboSequence } from './comboDirector'
+import * as SFX from './soundSystem'
+
+const SERVER_URL = import.meta.env.VITE_SERVER_URL || (import.meta.env.DEV ? 'http://localhost:3001' : window.location.origin)
+const socket = io(SERVER_URL, { autoConnect: true })
+
+const SHAPES = ['▲', '◆', '●', '■']
+const COLORS = ['#ff2d95', '#00a8ff', '#ffb800', '#00c853']
+const DEFAULT_QUIZ = [
+  { text: 'איזה צבע הכי פסיכדלי?', timeLimit: 20, points: 1000, options: [
+    { text: 'סגול זוהר', correct: true },
+    { text: 'אפור של ענן', correct: false },
+    { text: 'בז׳ משרד', correct: false },
+    { text: 'חום רגיל', correct: false },
+  ]},
+  { text: 'מה הכי חשוב בחידון טוב?', timeLimit: 15, points: 1000, options: [
+    { text: 'קצב ואנרגיה', correct: true },
+    { text: 'להירדם באמצע', correct: false },
+    { text: 'שתיקה מוחלטת', correct: false },
+    { text: 'בלי תשובות', correct: false },
+  ]},
+  { text: 'כמה זה 7 x 8?', timeLimit: 20, points: 1000, options: [
+    { text: '54', correct: false },
+    { text: '56', correct: true },
+    { text: '58', correct: false },
+    { text: '64', correct: false },
+  ]},
+]
+
+function ensureAudio() { SFX.unlockAudio() }
+const sfxJoin = () => SFX.sfxJoin()
+const sfxCorrect = () => SFX.sfxCorrect()
+const sfxWrong = () => SFX.sfxWrong()
+const sfxTick = () => SFX.sfxTick()
+const sfxGo = () => SFX.sfxGo()
+const sfxWin = () => SFX.sfxWin()
+const sfxCombo = (l) => SFX.sfxCombo(l)
+const sfxEvent = (t) => SFX.sfxEvent(t)
+
+function useTimer(startTime, timeLimit, active) {
+  const [left, setLeft] = useState(timeLimit)
+  useEffect(() => {
+    if (!active || !startTime) { setLeft(timeLimit); return }
+    const tick = () => {
+      const elapsed = (Date.now() - startTime) / 1000
+      setLeft(Math.max(0, Math.ceil(timeLimit - elapsed)))
+    }
+    tick()
+    const id = setInterval(tick, 200)
+    return () => clearInterval(id)
+  }, [startTime, timeLimit, active])
+  return left
+}
+
+function PsyBg({ intense=false }) {
+  return (
+    <>
+      <div className="psy-bg" style={intense?{filter:'saturate(1.6) brightness(1.1)'}:undefined} />
+      <div className="warp" style={intense?{opacity:0.35, animationDuration:'12s'}:undefined} />
+      <div className="grain" />
+    </>
+  )
+}
+
+async function fileToAvatarDataUrl(file) {
+  if (!file) return null
+  const data = await new Promise((resolve, reject) => {
+    const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsDataURL(file)
+  })
+  const img = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = data })
+  const size = 128
+  const canvas = document.createElement('canvas'); canvas.width = size; canvas.height = size
+  const ctx = canvas.getContext('2d')
+  const scale = Math.max(size/img.width, size/img.height)
+  const w = img.width*scale, h = img.height*scale
+  ctx.drawImage(img, (size-w)/2, (size-h)/2, w, h)
+  return canvas.toDataURL('image/jpeg', 0.82)
+}
+
+function normalizeQuiz(quiz) {
+  return quiz.map(q => ({
+    text: q.text || '',
+    timeLimit: Number(q.timeLimit) || 20,
+    points: Number(q.points) || 1000,
+    options: (q.options || []).slice(0,4).map((o,i)=>({ text: o.text || '', correct: !!o.correct, color: COLORS[i%4] }))
+  }))
+}
