@@ -1,0 +1,339 @@
+[
+  {
+    "id": "stage-environments",
+    "title": "stage-environments",
+    "src": "/assets/generated-designs/stage-environments.webp",
+    "columns": 3,
+    "rows": 3,
+    "panels": [
+      {
+        "src": "/assets/generated-designs/stage-environments-panel-01-01.webp",
+        "row": 1,
+        "column": 1,
+        "width": 509,
+        "height": 338
+      },
+      {
+        "src": "/assets/generated-designs/stage-environments-panel-01-02.webp",
+        "row": 1,
+        "column": 2,
+        "width": 506,
+        "height": 338
+      },
+      {
+        "src": "/assets/generated-designs/stage-environments-panel-01-03.webp",
+        "row": 1,
+        "column": 3,
+        "width": 509,
+        "height": 338
+      },
+      {
+        "src": "/assets/generated-designs/stage-environments-panel-02-01.webp",
+        "row": 2,
+        "column": 1,
+        "width": 509,
+        "height": 336
+      },
+      {
+        "src": "/assets/generated-designs/stage-environments-panel-02-02.webp",
+        "row": 2,
+        "column": 2,
+        "width": 506,
+        "height": 336
+      },
+      {
+        "src": "/assets/generated-designs/stage-environments-panel-02-03.webp",
+        "row": 2,
+        "column": 3,
+        "width": 509,
+        "height": 336
+      },
+      {
+        "src": "/assets/generated-designs/stage-environments-panel-03-01.webp",
+        "row": 3,
+        "column": 1,
+        "width": 509,
+        "height": 338
+      },
+      {
+        "src": "/assets/generated-designs/stage-environments-panel-03-02.webp",
+        "row": 3,
+        "column": 2,
+        "width": 506,
+        "height": 338
+      },
+      {
+        "src": "/assets/generated-designs/stage-environments-panel-03-03.webp",
+        "row": 3,
+        "column": 3,
+        "width": 509,
+        "height": 338
+      }
+    ]
+  },
+  {
+    "id": "quizpop-board-a",
+    "title": "quizpop-board-a",
+    "src": "/assets/generated-designs/quizpop-board-a.webp",
+    "columns": 3,
+    "rows": 3,
+    "panels": [
+      {
+        "src": "/assets/generated-designs/quizpop-board-a-panel-01-01.webp",
+        "row": 1,
+        "column": 1,
+        "width": 554,
+        "height": 311
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-a-panel-01-02.webp",
+        "row": 1,
+        "column": 2,
+        "width": 552,
+        "height": 311
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-a-panel-01-03.webp",
+        "row": 1,
+        "column": 3,
+        "width": 554,
+        "height": 311
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-a-panel-02-01.webp",
+        "row": 2,
+        "column": 1,
+        "width": 554,
+        "height": 307
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-a-panel-02-02.webp",
+        "row": 2,
+        "column": 2,
+        "width": 552,
+        "height": 307
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-a-panel-02-03.webp",
+        "row": 2,
+        "column": 3,
+        "width": 554,
+        "height": 307
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-a-panel-03-01.webp",
+        "row": 3,
+        "column": 1,
+        "width": 554,
+        "height": 311
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-a-panel-03-02.webp",
+        "row": 3,
+        "column": 2,
+        "width": 552,
+        "height": 311
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-a-panel-03-03.webp",
+        "row": 3,
+        "column": 3,
+        "width": 554,
+        "height": 311
+      }
+    ]
+  },
+  {
+    "id": "quizpop-board-b",
+    "title": "quizpop-board-b",
+    "src": "/assets/generated-designs/quizpop-board-b.webp",
+    "columns": 4,
+    "rows": 4,
+    "panels": [
+      {
+        "src": "/assets/generated-designs/quizpop-board-b-panel-01-01.webp",
+        "row": 1,
+        "column": 1,
+        "width": 415,
+        "height": 232
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-b-panel-01-02.webp",
+        "row": 1,
+        "column": 2,
+        "width": 412,
+        "height": 232
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-b-panel-01-03.webp",
+        "row": 1,
+        "column": 3,
+        "width": 412,
+        "height": 232
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-b-panel-01-04.webp",
+        "row": 1,
+        "column": 4,
+        "width": 415,
+        "height": 232
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-b-panel-02-01.webp",
+        "row": 2,
+        "column": 1,
+        "width": 415,
+        "height": 229
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-b-panel-02-02.webp",
+        "row": 2,
+        "column": 2,
+        "width": 412,
+        "height": 229
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-b-panel-02-03.webp",
+        "row": 2,
+        "column": 3,
+        "width": 412,
+        "height": 229
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-b-panel-02-04.webp",
+        "row": 2,
+        "column": 4,
+        "width": 415,
+        "height": 229
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-b-panel-03-01.webp",
+        "row": 3,
+        "column": 1,
+        "width": 415,
+        "height": 230
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-b-panel-03-02.webp",
+        "row": 3,
+        "column": 2,
+        "width": 412,
+        "height": 230
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-b-panel-03-03.webp",
+        "row": 3,
+        "column": 3,
+        "width": 412,
+        "height": 230
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-b-panel-03-04.webp",
+        "row": 3,
+        "column": 4,
+        "width": 415,
+        "height": 230
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-b-panel-04-01.webp",
+        "row": 4,
+        "column": 1,
+        "width": 415,
+        "height": 232
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-b-panel-04-02.webp",
+        "row": 4,
+        "column": 2,
+        "width": 412,
+        "height": 232
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-b-panel-04-03.webp",
+        "row": 4,
+        "column": 3,
+        "width": 412,
+        "height": 232
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-b-panel-04-04.webp",
+        "row": 4,
+        "column": 4,
+        "width": 415,
+        "height": 232
+      }
+    ]
+  },
+  {
+    "id": "quizpop-board-c",
+    "title": "quizpop-board-c",
+    "src": "/assets/generated-designs/quizpop-board-c.webp",
+    "columns": 3,
+    "rows": 3,
+    "panels": [
+      {
+        "src": "/assets/generated-designs/quizpop-board-c-panel-01-01.webp",
+        "row": 1,
+        "column": 1,
+        "width": 554,
+        "height": 311
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-c-panel-01-02.webp",
+        "row": 1,
+        "column": 2,
+        "width": 552,
+        "height": 311
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-c-panel-01-03.webp",
+        "row": 1,
+        "column": 3,
+        "width": 554,
+        "height": 311
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-c-panel-02-01.webp",
+        "row": 2,
+        "column": 1,
+        "width": 554,
+        "height": 307
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-c-panel-02-02.webp",
+        "row": 2,
+        "column": 2,
+        "width": 552,
+        "height": 307
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-c-panel-02-03.webp",
+        "row": 2,
+        "column": 3,
+        "width": 554,
+        "height": 307
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-c-panel-03-01.webp",
+        "row": 3,
+        "column": 1,
+        "width": 554,
+        "height": 311
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-c-panel-03-02.webp",
+        "row": 3,
+        "column": 2,
+        "width": 552,
+        "height": 311
+      },
+      {
+        "src": "/assets/generated-designs/quizpop-board-c-panel-03-03.webp",
+        "row": 3,
+        "column": 3,
+        "width": 554,
+        "height": 311
+      }
+    ]
+  }
+]

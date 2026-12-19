@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
-const { calcPoints, createComboMilestonePayload, normalizePin, shouldShowLeaderboardAfterQuestion, getEscapeLockProgress, isCurrentPhase, cachedPhaseAdvance, awardRoundFastestBonus, FASTEST_ROUND_BONUS } = require('../server/game-utils');
+const { calcPoints, createComboMilestonePayload, normalizePin, shouldShowLeaderboardAfterQuestion, getEscapeLockProgress, isCurrentPhase, cachedPhaseAdvance } = require('../server/game-utils');
 
 const cases = [
   ['wrong answer always scores zero', calcPoints(false, 0, 20000, 1000), 0],
@@ -37,21 +37,6 @@ assert.deepEqual(getEscapeLockProgress([{type:'classic'},{type:'courtroom'},{typ
 assert.deepEqual(getEscapeLockProgress([{type:'classic'},{type:'courtroom'},{type:'classic'},{type:'classic'}], 2), {lockIndex:2,totalLocks:3}, 'escape lock numbering resumes after courtroom interlude');
 assert.deepEqual(getEscapeLockProgress([{type:'courtroom'},{type:'classic'}], 1), {lockIndex:1,totalLocks:1}, 'escape lock count excludes courtroom-only questions');
 process.stdout.write('PASS escape mode counts only normal questions as locks.\n');
-
-// Fastest-of-round speed bonus: +250 once, to the quickest correct answerer.
-assert.equal(FASTEST_ROUND_BONUS, 250, 'round speed bonus is 250 points');
-const bonusPlayers = { p1: { id: 'p1', name: 'Dana', score: 1000, lastPoints: 700 }, p2: { id: 'p2', name: 'Amit', score: 900, lastPoints: 500 } };
-const roundFastest = { id: 'p1', name: 'Dana', ms: 900 };
-const bonus = awardRoundFastestBonus(bonusPlayers, roundFastest);
-assert.deepEqual(bonus, { id: 'p1', name: 'Dana', bonus: 250, total: 1250 }, 'fastest answerer receives 250 bonus points');
-assert.equal(bonusPlayers.p1.score, 1250, 'player total includes the speed bonus');
-assert.equal(bonusPlayers.p2.score, 900, 'other players are untouched by the speed bonus');
-assert.equal(roundFastest.bonus, 250, 'round marker records the awarded bonus');
-assert.equal(awardRoundFastestBonus(bonusPlayers, roundFastest), null, 'bonus is never paid twice in the same round');
-assert.equal(bonusPlayers.p1.score, 1250, 'repeat call cannot duplicate the bonus');
-assert.equal(awardRoundFastestBonus(bonusPlayers, null), null, 'no fastest answer means no bonus');
-assert.equal(awardRoundFastestBonus({}, { id: 'ghost' }), null, 'a missing player cannot break the payout');
-process.stdout.write('PASS fastest-of-round +250 bonus is idempotent and score-safe.\n');
 
 for (const [name, actual, expected] of cases) {
   assert.equal(actual, expected, name);

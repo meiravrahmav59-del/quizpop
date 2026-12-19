@@ -1,32 +1,33 @@
-// Layered sound system: separate Music and FX channels (WebAudio synth, no external assets).
-// Everything here is an original composition/recording-free synthesis. The goal is the
-// energy, tempo and instrumentation of a live quiz show, not a copy of any existing track.
+// Layered sound system: prerecorded MP3 soundtrack for music + WebAudio one-shots for SFX.
+// Background music always uses the separate MP3 files under /public/audio; synthesis is
+// reserved for short sound effects only and is never used as a melody fallback.
 let ctx = null;
 let masterFx = null;
 let masterMusic = null;
 let limiter = null;
-let musicDelay = null;
-let musicDelaySend = null;
-let musicTimer = null;
 let musicOn = true;
 let fxOn = true;
 let fxVolume = 0.7;
 let musicVolume = 0.35;
+let soundStyle = 'cinematic';
+const FX_SOUND_STYLES = Object.freeze({
+  cinematic: { pitch: 1.00, gain: 1.00, wave: null, noiseGain: 1.00, noiseColor: 1.00 },
+  arcade:    { pitch: 1.22, gain: 0.92, wave: 'square', noiseGain: 0.76, noiseColor: 1.18 },
+  neon:      { pitch: 1.43, gain: 0.82, wave: 'sine', noiseGain: 0.68, noiseColor: 1.35 },
+  deep:      { pitch: 0.78, gain: 1.04, wave: 'triangle', noiseGain: 0.58, noiseColor: 0.76 },
+});
 let musicMode = 'idle'; // idle | game | tension | victory | leaderboard
-let musicStep = 0;
 const noiseBufferCache = new Map();
 
 // ---------------------------------------------------------------------------
 // Rendered soundtrack layer.
 //
-// Four original loops are pre-rendered offline (see tools/render_quizpop_tracks.cjs)
-// and served from /audio. When a loop is decoded it replaces the live synth for
-// that mode: the loop is sample-aligned, so `loop = true` is truly gapless. If
-// the files cannot be fetched (offline, blocked, old build) the live synth keeps
-// playing exactly as before.
+// Six separately mastered loops are bundled in /audio. They are decoded once,
+// cached for the session, and played directly; if a file cannot be loaded, music
+// stays silent rather than replacing the requested track with generated notes.
 // ---------------------------------------------------------------------------
 const TRACK_URLS = {
-  idle: '/audio/lobby.mp3',
+  lobby: '/audio/lobby.mp3',
   game: '/audio/game.mp3',
   tension: '/audio/tension.mp3',
   victory: '/audio/victory.mp3',
@@ -34,6 +35,25 @@ const TRACK_URLS = {
   // Not a music mode: this short hype loop is layered *over* the current bed
   // for the two-to-six seconds a cinematic event is on screen.
   event: '/audio/event.mp3',
+}
+// Each gameplay phase is mapped to a real, separately mastered MP3 file.
+// No synthesized fallback melody is used if an MP3 fails to load.
+const MUSIC_TRACK_OPTIONS = Object.freeze([
+  { id: 'lobby', label: 'Lobby — פתיחת משחק' },
+  { id: 'game', label: 'Game — קצב משחק' },
+  { id: 'tension', label: 'Tension — מתח' },
+  { id: 'leaderboard', label: 'Leaderboard — מובילים' },
+  { id: 'victory', label: 'Victory — ניצחון' },
+])
+const MUSIC_PHASES = Object.freeze(['idle', 'game', 'tension', 'leaderboard', 'victory'])
+const DEFAULT_MUSIC_TRACK_SELECTIONS = Object.freeze({
+  idle: 'lobby', game: 'game', tension: 'tension', leaderboard: 'leaderboard', victory: 'victory',
+})
+let musicTrackSelections = { ...DEFAULT_MUSIC_TRACK_SELECTIONS }
+let musicPreviewAudio = null
+function selectedTrackForMode(mode) {
+  const candidate = musicTrackSelections[mode]
+  return TRACK_URLS[candidate] && candidate !== 'event' ? candidate : DEFAULT_MUSIC_TRACK_SELECTIONS[mode] || 'lobby'
 }
 const TRACK_LEVEL = 0.9     // extra trim so the mastered loops sit under the SFX
 const EVENT_LEVEL = 0.82    // the event sting sits loud, the bed is ducked below it
@@ -80,20 +100,7 @@ function ensure() {
     eventBus.gain.value = musicOn ? musicVolume : 0;
     eventBus.connect(limiter);
 
-    // A short shared echo makes the lead synth feel produced instead of dry.
-    musicDelay = ctx.createDelay(0.6);
-    musicDelay.delayTime.value = 0.145;
-    const feedback = ctx.createGain();
-    feedback.gain.value = 0.17;
-    const wet = ctx.createGain();
-    wet.gain.value = 0.34;
-    musicDelaySend = ctx.createGain();
-    musicDelaySend.gain.value = 1;
-    musicDelaySend.connect(musicDelay);
-    musicDelay.connect(feedback);
-    feedback.connect(musicDelay);
-    musicDelay.connect(wet);
-    wet.connect(masterMusic);
+
   }
   if (ctx.state === 'suspended') ctx.resume().catch(() => {});
   return ctx;
@@ -101,11 +108,16 @@ function ensure() {
 
 function tone({ freq=440, dur=0.12, type='sine', vol=0.08, when=0, at=null, slide=0, attack=0.01, release=0.08, pan=0, bus='fx' }) {
   const c = ensure(); if (!c) return;
+  const style = bus === 'music' ? null : (FX_SOUND_STYLES[soundStyle] || FX_SOUND_STYLES.cinematic);
+  const stylePitch = style?.pitch || 1;
   if (bus !== 'music') duckMusic();
   const o = c.createOscillator();
   const g = c.createGain();
   const p = c.createStereoPanner ? c.createStereoPanner() : null;
-  o.type = type;
+  o.type = style?.wave || type;
+  freq = freq * stylePitch;
+  slide = slide * stylePitch;
+  vol = vol * (style?.gain || 1);
   const startAt = Number.isFinite(at) ? Math.max(c.currentTime, at) : c.currentTime + when;
   o.frequency.setValueAtTime(Math.max(40, freq), startAt);
   if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), startAt + dur);
@@ -122,6 +134,8 @@ function tone({ freq=440, dur=0.12, type='sine', vol=0.08, when=0, at=null, slid
 
 function noise({ dur=0.2, vol=0.05, when=0, at=null, high=1200, low=200, bus='fx' }) {
   const c = ensure(); if (!c) return;
+  const style = bus === 'music' ? null : (FX_SOUND_STYLES[soundStyle] || FX_SOUND_STYLES.cinematic);
+  if (style) { vol *= style.noiseGain; high = Math.min(c.sampleRate * 0.45, high * style.noiseColor); low = Math.max(35, low * style.noiseColor); }
   if (bus !== 'music') duckMusic();
   const bufferSize = Math.max(1, Math.floor(c.sampleRate * dur));
   const cacheKey = `${c.sampleRate}:${bufferSize}`;
@@ -148,6 +162,16 @@ function noise({ dur=0.2, vol=0.05, when=0, at=null, high=1200, low=200, bus='fx
 }
 
 export function setFxEnabled(v){ fxOn = !!v; ensure(); if (masterFx) masterFx.gain.value = fxOn ? fxVolume : 0; }
+export function setSoundStyle(v) { soundStyle = Object.prototype.hasOwnProperty.call(FX_SOUND_STYLES, v) ? v : 'cinematic'; return soundStyle; }
+export function getSoundStyle() { return soundStyle; }
+export function sfxPreview() {
+  if (!fxOn || fxVolume <= 0) return false;
+  const notes = [523.25, 659.25, 783.99, 1046.5];
+  notes.forEach((freq, i) => tone({ freq, dur: 0.13, type: 'triangle', vol: 0.075, when: i * 0.095, attack: 0.006, release: 0.15 }));
+  tone({ freq: 1567.98, dur: 0.32, type: 'sine', vol: 0.045, when: 0.42, release: 0.24 });
+  noise({ dur: 0.12, vol: 0.018, when: 0.38, low: 3600, high: 12500 });
+  return true;
+}
 export function setMusicEnabled(v){
   const next = !!v;
   if (musicOn === next) return;
@@ -161,90 +185,67 @@ export function setMusicEnabled(v){
     const target = musicOn ? musicVolume : 0
     try { eventBus.gain.setTargetAtTime(target, ctx.currentTime, 0.035) } catch { eventBus.gain.value = target }
   }
-  if (!musicOn) stopMusic();
-  else if (musicMode) playMusic(musicMode);
+  if (!musicOn) { stopMusicPreview(false); stopMusic(); }
+  else if (musicMode) playMusic(musicMode, true);
 }
 export function setFxVolume(v){ fxVolume = Math.max(0,Math.min(1,v)); ensure(); if (masterFx) masterFx.gain.value = fxOn ? fxVolume : 0; }
 export function setMusicVolume(v){
   musicVolume = Math.max(0,Math.min(1,v)); ensure()
   if (masterMusic) masterMusic.gain.setTargetAtTime(musicOn ? musicVolume * (eventSource ? EVENT_BED : 1) : 0, ctx.currentTime, 0.02)
   if (eventBus) eventBus.gain.setTargetAtTime(musicOn ? musicVolume : 0, ctx.currentTime, 0.02)
+  if (musicPreviewAudio) musicPreviewAudio.volume = Math.max(0, Math.min(1, musicVolume))
 }
-export function getAudioState(){ return { fxOn, musicOn, fxVolume, musicVolume, musicMode, trackMode, trackPlaying: !!trackSource, tracksLoaded: trackBuffers.size, eventLoaded: trackBuffers.has('event'), eventPlaying: !!eventSource, ctxState: ctx ? ctx.state : 'none' }; }
-export function unlockAudio(){ ensure(); loadTracks(); }
-
-
-
-// Per-event sound choices. All variants are synthesized locally with Web Audio;
-// no remote assets or network requests are required.
-const SOUND_PRESET_OPTIONS = {
-  original: 'הצליל המקורי',
-  cinematic: 'קולנועי',
-  arcade: 'ארקייד',
-  retro: 'רטרו',
-  soft: 'עדין',
+export function getMusicTrackOptions(){ return MUSIC_TRACK_OPTIONS.map(option => ({ ...option })) }
+export function getMusicTrackSelections(){ return { ...musicTrackSelections } }
+export function setMusicTrackSelections(next = {}) {
+  const updated = { ...musicTrackSelections }
+  for (const mode of MUSIC_PHASES) {
+    const candidate = next?.[mode]
+    if (MUSIC_TRACK_OPTIONS.some(option => option.id === candidate)) updated[mode] = candidate
+  }
+  const changed = MUSIC_PHASES.some(mode => updated[mode] !== musicTrackSelections[mode])
+  musicTrackSelections = updated
+  if (changed && musicMode && musicOn) playMusic(musicMode, true)
+  return { ...musicTrackSelections }
 }
-const SOUND_EVENT_KEYS = ['join','start','countdown','answer','correct','wrong','reveal','leaderboard','podium','fastest','combo','courtroom','event']
-let forceOriginalSoundFor = null
-let soundSelections = (() => {
+export function stopMusicPreview(resumeMusic = true) {
+  const hadPreview = !!musicPreviewAudio
+  const audio = musicPreviewAudio
+  musicPreviewAudio = null
+  if (audio) {
+    try { audio.pause(); audio.currentTime = 0 } catch {}
+  }
+  if (hadPreview && resumeMusic && musicOn && musicMode) playMusic(musicMode, true)
+}
+export function previewMusicTrack(trackId) {
+  const option = MUSIC_TRACK_OPTIONS.find(item => item.id === trackId)
+  const url = TRACK_URLS[trackId]
+  if (!option || !url || typeof Audio === 'undefined') return Promise.resolve(false)
+  stopMusicPreview(false)
+  // Pause the background bed while previewing so users hear the selected file
+  // by itself; restore the current game phase when playback ends or is stopped.
+  stopTrack(0.08)
   try {
-    const saved = JSON.parse(localStorage.getItem('pq_sound_presets') || '{}')
-    return Object.fromEntries(SOUND_EVENT_KEYS.map(key => [key, SOUND_PRESET_OPTIONS[saved?.[key]] ? saved[key] : 'original']))
-  } catch { return Object.fromEntries(SOUND_EVENT_KEYS.map(key => [key, 'original'])) }
-})()
-export function getSoundPresetOptions() { return { ...SOUND_PRESET_OPTIONS } }
-export function getSoundPresets() { return { ...soundSelections } }
-export function setSoundPreset(event, preset) {
-  if (!SOUND_EVENT_KEYS.includes(event) || !Object.hasOwn(SOUND_PRESET_OPTIONS, preset)) return false
-  soundSelections = { ...soundSelections, [event]: preset }
-  try { localStorage.setItem('pq_sound_presets', JSON.stringify(soundSelections)) } catch {}
-  return true
-}
-function playSoundVariant(event, preset) {
-  const roots = { join: 659, start: 440, countdown: 1100, answer: 540, correct: 660, wrong: 230, reveal: 330, leaderboard: 392, podium: 523, fastest: 880, combo: 587, courtroom: 520, event: 740 }
-  const root = roots[event] || 440
-  if (preset === 'cinematic') {
-    if (event === 'wrong') { tone({freq:root,dur:.3,type:'sine',vol:.045,slide:-100}); return }
-    noise({dur:event==='podium'?.52:.28,vol:.026,when:0,low:180,high:5200})
-    tone({freq:root/2,dur:.55,type:'sine',vol:.06,slide:root/3,release:.32})
-    ;[1,1.25,1.5,2].forEach((m,i)=>tone({freq:root*m,dur:i===3?.42:.16,type:'triangle',vol:i===3?.06:.038,when:.23+i*.11,release:.2}))
-    if (event === 'podium' || event === 'leaderboard') { tone({freq:65.4,dur:.6,type:'sine',vol:.08,when:.42,release:.4}); noise({dur:.35,vol:.025,when:.42,low:3000,high:12000}) }
-    return
-  }
-  if (preset === 'arcade') {
-    const seq = event === 'wrong' ? [root,root*.78,root*.62] : [1,1.5,2,2.5].map(x=>root*x)
-    seq.forEach((f,i)=>tone({freq:f,dur:.075,type:'square',vol:.045,when:i*.075,slide:event==='wrong'?-f*.12:0,release:.04}))
-    if (event === 'podium' || event === 'leaderboard') noise({dur:.18,vol:.025,when:.2,low:4000,high:12000})
-    return
-  }
-  if (preset === 'retro') {
-    const seq = event === 'wrong' ? [root,root*.84,root*.68] : [root*.75,root,root*1.2,root*1.5]
-    seq.forEach((f,i)=>tone({freq:f,dur:.12,type:'sawtooth',vol:.034,when:i*.1,slide:i===seq.length-1?f*.06:-f*.02,release:.08}))
-    noise({dur:.06,vol:.012,when:.15,low:1800,high:7000})
-    return
-  }
-  if (preset === 'soft') {
-    const seq = event === 'wrong' ? [root*.7,root*.6] : [root,root*1.2,root*1.5]
-    seq.forEach((f,i)=>tone({freq:f,dur:.2,type:'sine',vol:.028,when:i*.12,release:.18}))
-    return
+    const audio = new Audio(url)
+    audio.preload = 'auto'
+    audio.loop = false
+    audio.volume = Math.max(0, Math.min(1, musicVolume || 0.35))
+    musicPreviewAudio = audio
+    const finish = () => {
+      if (musicPreviewAudio !== audio) return
+      musicPreviewAudio = null
+      if (musicOn && musicMode) playMusic(musicMode, true)
+    }
+    audio.addEventListener('ended', finish, { once: true })
+    audio.addEventListener('error', finish, { once: true })
+    return audio.play().then(() => true).catch(() => { finish(); return false })
+  } catch {
+    if (musicOn && musicMode) playMusic(musicMode, true)
+    return Promise.resolve(false)
   }
 }
-function playSelectedSound(event) {
-  if (forceOriginalSoundFor === event) return false
-  const preset = soundSelections[event] || 'original'
-  if (preset === 'original') return false
-  ensure()
-  playSoundVariant(event, preset)
-  return true
-}
-export function previewSound(event, preset = soundSelections[event] || 'original') {
-  ensure()
-  if (preset === 'original') {
-    const original = { join:sfxJoin, start:sfxGo, countdown:sfxTickFinal, answer:sfxAnswer, correct:sfxCorrect, wrong:sfxWrong, reveal:sfxReveal, leaderboard:sfxLeaderboard, podium:sfxPodium, fastest:sfxFastest, combo:()=>sfxCombo(6), courtroom:sfxCourtroom, event:()=>sfxEvent('POWER') }
-    forceOriginalSoundFor = event
-    try { original[event]?.() } finally { forceOriginalSoundFor = null }
-  } else playSoundVariant(event, preset)
-}
+export function getAudioState(){ return { fxOn, musicOn, fxVolume, musicVolume, musicMode, trackMode, selectedTrack: musicMode ? selectedTrackForMode(musicMode) : null, trackPlaying: !!trackSource, tracksLoaded: trackBuffers.size, eventLoaded: trackBuffers.has('event'), eventPlaying: !!eventSource, ctxState: ctx ? ctx.state : 'none' }; }
+export function unlockAudio(){ ensure(); loadTracks(); }
 
 // ---------------------------------------------------------------------------
 // One-shot effects. Kept short, layered and slightly sparkling so they cut
@@ -252,7 +253,6 @@ export function previewSound(event, preset = soundSelections[event] || 'original
 // ---------------------------------------------------------------------------
 
 export function sfxJoin() {
-  if (playSelectedSound('join')) return
   tone({ freq: 659.25, dur: 0.09, type: 'triangle', vol: 0.065, release: 0.12 });
   tone({ freq: 987.77, dur: 0.12, type: 'triangle', vol: 0.06, when: 0.075, release: 0.16 });
   tone({ freq: 1318.51, dur: 0.09, type: 'sine', vol: 0.028, when: 0.095, release: 0.14 });
@@ -260,7 +260,6 @@ export function sfxJoin() {
 }
 
 export function sfxCorrect() {
-  if (playSelectedSound('correct')) return
   const notes = [523.25, 659.25, 783.99, 1046.50];
   notes.forEach((freq, index) => {
     const when = index * 0.062;
@@ -272,7 +271,6 @@ export function sfxCorrect() {
 }
 
 export function sfxWrong() {
-  if (playSelectedSound('wrong')) return
   tone({ freq: 233.08, dur: 0.22, type: 'sawtooth', vol: 0.055, slide: -70, release: 0.14 });
   tone({ freq: 174.61, dur: 0.26, type: 'sawtooth', vol: 0.05, when: 0.11, slide: -40, release: 0.16 });
   tone({ freq: 87.31, dur: 0.3, type: 'sine', vol: 0.07, when: 0.02, release: 0.2 });
@@ -280,21 +278,18 @@ export function sfxWrong() {
 }
 
 export function sfxTick() {
-  if (playSelectedSound('countdown')) return
   tone({ freq: 1100, dur: 0.035, type: 'square', vol: 0.028, release: 0.05 });
   tone({ freq: 550, dur: 0.05, type: 'sine', vol: 0.026, release: 0.06 });
   noise({ dur: 0.028, vol: 0.007, low: 2400, high: 9000 });
 }
 
 export function sfxTickFinal() {
-  if (playSelectedSound('countdown')) return
   tone({ freq: 1600, dur: 0.045, type: 'square', vol: 0.042, release: 0.06 });
   tone({ freq: 800, dur: 0.07, type: 'triangle', vol: 0.03, when: 0.012, release: 0.07 });
   noise({ dur: 0.05, vol: 0.012, low: 2000, high: 11000 });
 }
 
 export function sfxGo() {
-  if (playSelectedSound('start')) return
   const notes = [440, 659.25, 880, 1318.51];
   notes.forEach((freq, index) => {
     tone({ freq, dur: 0.11, type: 'triangle', vol: 0.07, when: index * 0.07, release: 0.14 });
@@ -304,7 +299,6 @@ export function sfxGo() {
 }
 
 export function sfxLeaderboard() {
-  if (playSelectedSound('leaderboard')) return
   // Original curtain-reveal sting for the between-round board.
   const notes = [523.25, 659.25, 783.99, 1046.50];
   notes.forEach((freq, index) => {
@@ -316,7 +310,6 @@ export function sfxLeaderboard() {
 }
 
 export function sfxWin() {
-  if (playSelectedSound('podium')) return
   // Victory fanfare: rising run, held chord, then a bright final hit.
   const run = [523.25, 659.25, 783.99, 1046.50, 1318.51];
   run.forEach((freq, index) => {
@@ -339,7 +332,6 @@ export function sfxPodium() {
 }
 
 export function sfxReveal() {
-  if (playSelectedSound('reveal')) return
   // Drum-roll-ish rise into the answer reveal, then a soft hit.
   for (let i = 0; i < 8; i++) {
     noise({ dur: 0.035, vol: 0.008 + i * 0.0015, when: i * 0.045, low: 1200, high: 7000 });
@@ -350,7 +342,6 @@ export function sfxReveal() {
 }
 
 export function sfxAnswer() {
-  if (playSelectedSound('answer')) return
   tone({ freq: 880, dur: 0.05, type: 'triangle', vol: 0.03, release: 0.06 });
   tone({ freq: 1320, dur: 0.04, type: 'sine', vol: 0.016, when: 0.03, release: 0.05 });
 }
@@ -361,7 +352,6 @@ function bassDrop() { tone({freq:70,dur:0.5,type:'sine',vol:0.14,slide:-20}); to
 function riser() { tone({freq:220,dur:0.5,type:'sawtooth',vol:0.03,slide:1200}); noise({dur:0.4,vol:0.03,low:800,high:7000}); }
 
 export function sfxCombo(level=2) {
-  if (playSelectedSound('combo')) return
   // Warm, melodic original combo fanfare. It is one short FX phrase (not an
   // extra looping music track), so it cannot stack with a second event layer.
   const intensity = Math.max(2, Math.min(10, Number(level) || 2))
@@ -390,7 +380,6 @@ export function sfxCombo(level=2) {
 }
 
 export function sfxFastest() {
-  if (playSelectedSound('fastest')) return
   // A short rising quiz-show signature for the fastest correct answer in the round.
   // The FX bus briefly ducks the leaderboard bed so the notes stay clear.
   const notes = [587.33, 739.99, 880.00, 1174.66, 1567.98];
@@ -403,7 +392,6 @@ export function sfxFastest() {
 }
 
 export function sfxCourtroom() {
-  if (playSelectedSound('courtroom')) return
   // A harmless cartoon squeak/boing sting; deliberately no realistic impact sound.
   tone({ freq: 520, dur: 0.13, type: 'sine', vol: 0.042, slide: 280, bus: 'fx' });
   tone({ freq: 1046.5, dur: 0.11, type: 'triangle', vol: 0.036, when: 0.13, slide: -220, bus: 'fx' });
@@ -412,7 +400,6 @@ export function sfxCourtroom() {
 }
 
 export function sfxEvent(type) {
-  if (playSelectedSound('event')) return
   const t = String(type||'');
   if (t.includes('LEGENDARY')) sfxCombo(10);
   else if (t.includes('DOMINANCE')) sfxCombo(7);
@@ -427,278 +414,6 @@ export function sfxEvent(type) {
   else if (t.includes('MYSTERY')) { tone({freq:140,dur:0.4,type:'sine',vol:0.07,slide:-60}); noise({dur:0.5,vol:0.02,low:100,high:800}); }
   else if (t.includes('PERFECT_CROWD') || t.includes('TEAM')) { [440,554,659,880].forEach((f,i)=>tone({freq:f,dur:0.16,type:'triangle',vol:0.05,when:i*0.05})); }
   else { whoosh(); tone({freq:660,dur:0.12,type:'triangle',vol:0.05}); tone({freq:990,dur:0.16,type:'triangle',vol:0.05,when:0.07}); }
-}
-
-// ---------------------------------------------------------------------------
-// QUIZPOP soundtrack: bright, bouncy original quiz-show theme.
-// Four bars over a I-V-vi-IV bounce (G - D - Em - C), 16th-note grid.
-// The hook is reused in every mode so the game keeps one recognizable identity.
-// ---------------------------------------------------------------------------
-const THEME_CHORDS = [
-  { root: 98.00, notes: [392.00, 493.88, 587.33] }, // G
-  { root: 73.42, notes: [293.66, 369.99, 440.00] }, // D
-  { root: 82.41, notes: [329.63, 392.00, 493.88] }, // Em
-  { root: 65.41, notes: [261.63, 329.63, 392.00] }, // C
-];
-
-const QUIZPOP_THEME = [
-  // Bar 1 - G (short, staccato call)
-  [0, 783.99, 0.075], [1, 783.99, 0.05], [2, 987.77, 0.08], [4, 1174.66, 0.10],
-  [6, 987.77, 0.06], [8, 1174.66, 0.075], [10, 1318.51, 0.10], [12, 1174.66, 0.07],
-  [14, 987.77, 0.09],
-  // Bar 2 - D (sequenced answer)
-  [16, 880.00, 0.075], [18, 880.00, 0.05], [20, 1108.73, 0.08], [24, 1174.66, 0.10],
-  [26, 880.00, 0.06], [28, 739.99, 0.09], [30, 880.00, 0.14],
-  // Bar 3 - Em (climbing)
-  [32, 987.77, 0.075], [34, 987.77, 0.05], [36, 1318.51, 0.10], [38, 1174.66, 0.075],
-  [40, 987.77, 0.07], [42, 783.99, 0.07], [44, 880.00, 0.08], [46, 987.77, 0.10],
-  // Bar 4 - C (resolve + pickup)
-  [48, 1046.50, 0.08], [50, 987.77, 0.07], [52, 783.99, 0.07], [54, 659.25, 0.08],
-  [56, 783.99, 0.07], [58, 880.00, 0.08], [60, 987.77, 0.10], [62, 1174.66, 0.20],
-];
-
-const QUIZPOP_LOBBY = [
-  // Relaxed version of the same hook: half-time, no kick drive.
-  [0, 783.99, 0.14], [4, 987.77, 0.16], [8, 1174.66, 0.18], [12, 987.77, 0.14],
-  [16, 880.00, 0.14], [20, 1174.66, 0.18], [24, 1108.73, 0.14], [28, 880.00, 0.16],
-  [32, 987.77, 0.14], [36, 1318.51, 0.18], [40, 1174.66, 0.16], [44, 987.77, 0.14],
-  [48, 1046.50, 0.15], [52, 880.00, 0.15], [56, 783.99, 0.15], [60, 987.77, 0.20],
-];
-
-const QUIZPOP_VICTORY = [
-  // Triumphant fanfare phrase.
-  [0, 783.99, 0.10], [2, 987.77, 0.10], [4, 1174.66, 0.14], [6, 987.77, 0.08],
-  [8, 1567.98, 0.22], [12, 1318.51, 0.14], [16, 1174.66, 0.11], [18, 1174.66, 0.07],
-  [20, 1567.98, 0.20], [24, 1760.00, 0.26], [32, 1318.51, 0.12], [36, 1174.66, 0.12],
-  [40, 987.77, 0.12], [44, 1174.66, 0.18], [48, 1046.50, 0.12], [52, 987.77, 0.12],
-  [56, 783.99, 0.14], [60, 1567.98, 0.32],
-];
-
-const MUSIC_LOOKAHEAD_MS = 120
-const MUSIC_SCHEDULER_MS = 25
-let musicNextTime = 0
-let musicStepSeconds = 60 / 128 / 4
-
-// A single synth voice with envelope, optional detune, upper harmonic and
-// echo send. Used for every melodic/percussive music layer.
-function musicVoice({ freq, dur, vol, at, type = 'triangle', release = 0.10, pan = 0, send = 0, detune = 0, harmonic = 0, cutoff = 0 }) {
-  const c = ensure()
-  if (!c || !masterMusic) return
-  const startAt = Math.max(c.currentTime, Number.isFinite(at) ? at : c.currentTime)
-  const endAt = startAt + Math.max(0.02, dur) + release
-  const g = c.createGain()
-  g.gain.setValueAtTime(0.0001, startAt)
-  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), startAt + 0.005)
-  g.gain.exponentialRampToValueAtTime(0.0001, endAt)
-
-  // Optional lowpass shapes a square/saw voice into a warm, plucky "toy synth"
-  // instead of a harsh buzzer.
-  let out = g
-  if (cutoff > 0) {
-    const lp = c.createBiquadFilter()
-    lp.type = 'lowpass'
-    lp.frequency.setValueAtTime(cutoff, startAt)
-    lp.Q.value = 0.8
-    g.connect(lp)
-    out = lp
-  }
-
-  const p = c.createStereoPanner ? c.createStereoPanner() : null
-  if (p) { p.pan.value = pan; out.connect(p); p.connect(masterMusic) }
-  else out.connect(masterMusic)
-
-  if (send > 0 && musicDelaySend) {
-    const s = c.createGain()
-    s.gain.value = send
-    out.connect(s)
-    s.connect(musicDelaySend)
-  }
-
-  const addOsc = (f, wave, tune, level) => {
-    const o = c.createOscillator()
-    o.type = wave
-    o.frequency.setValueAtTime(Math.max(30, f), startAt)
-    if (tune) o.detune.setValueAtTime(tune, startAt)
-    const og = c.createGain()
-    og.gain.value = level
-    o.connect(og)
-    og.connect(g)
-    o.start(startAt)
-    o.stop(endAt + 0.02)
-  }
-  addOsc(freq, type, detune, 1)
-  if (harmonic > 0) addOsc(freq * 2, 'sine', 0, harmonic)
-}
-
-function musicNote(freq, dur, vol, at, type = 'triangle', release = 0.10, pan = 0, send = 0, cutoff = 0) {
-  musicVoice({ freq, dur, vol, at, type, release, pan, send, cutoff })
-}
-
-function musicHit(dur, vol, at, low, high) {
-  noise({ dur, vol, at, low, high, bus: 'music' })
-}
-
-// Punchy pitch-dropping kick; the backbone of the game groove.
-function musicKick(at, vol) {
-  const c = ensure()
-  if (!c || !masterMusic) return
-  const startAt = Math.max(c.currentTime, Number.isFinite(at) ? at : c.currentTime)
-  const o = c.createOscillator()
-  const g = c.createGain()
-  o.type = 'sine'
-  o.frequency.setValueAtTime(168, startAt)
-  o.frequency.exponentialRampToValueAtTime(47, startAt + 0.105)
-  g.gain.setValueAtTime(0.0001, startAt)
-  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), startAt + 0.006)
-  g.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.16)
-  o.connect(g)
-  g.connect(masterMusic)
-  o.start(startAt)
-  o.stop(startAt + 0.2)
-  // Click transient so the kick reads on tiny phone speakers.
-  musicHit(0.018, vol * 0.22, startAt, 1600, 9000)
-}
-
-function musicTick(step, at) {
-  if (!musicOn) return
-  const stepInBar = step % 16
-  const bar = Math.floor(step / 16) % 4
-  const position = step % 64
-  const chord = THEME_CHORDS[bar]
-  const game = musicMode === 'game' || musicMode === 'tension'
-  const tension = musicMode === 'tension'
-  const victory = musicMode === 'victory'
-  const leaderboard = musicMode === 'leaderboard'
-  const lobby = musicMode === 'idle'
-
-  // Four-on-the-floor kick with two syncopated pushes for the bounce.
-  if (game && (stepInBar % 4 === 0 || stepInBar === 7 || stepInBar === 15)) {
-    musicKick(at, tension ? 0.11 : 0.095)
-  } else if (victory && stepInBar % 4 === 0) {
-    musicKick(at, 0.07)
-  } else if (lobby && stepInBar % 4 === 0) {
-    musicKick(at, 0.04)
-  } else if (leaderboard && (stepInBar === 0 || stepInBar === 8)) {
-    musicKick(at, stepInBar === 0 ? 0.055 : 0.038)
-  }
-
-  // Clap/snare backbeat on beats 2 and 4.
-  if ((stepInBar === 4 || stepInBar === 12) && !lobby) {
-    musicHit(0.105, tension ? 0.052 : 0.043, at, 420, 7600)
-    musicHit(0.055, 0.018, at + 0.012, 1600, 9000)
-    musicNote(196, 0.055, 0.016, at, 'triangle', 0.05)
-  }
-
-  // Hi-hats: eighth-note pulse plus sixteenth ghosts and an open hat lift.
-  if (game && stepInBar % 2 === 0) {
-    const offBeat = stepInBar % 4 === 2
-    musicHit(0.022, offBeat ? 0.014 : 0.008, at, 7200, 15000)
-  }
-  if (game && stepInBar % 2 === 1) {
-    musicHit(0.014, 0.0045, at, 9500, 16000)
-  }
-  if (game && stepInBar === 14) {
-    musicHit(0.14, 0.011, at, 6000, 13000)
-  }
-  if (victory && stepInBar % 2 === 0) {
-    musicHit(0.03, stepInBar % 4 === 2 ? 0.009 : 0.005, at, 7000, 14000)
-  }
-  if (lobby && stepInBar % 2 === 0) {
-    musicHit(0.02, 0.0055, at, 7600, 15000)
-  }
-  if (leaderboard && [4, 12].includes(stepInBar)) {
-    musicHit(0.032, 0.010, at, 5200, 11000)
-  }
-
-  // Bass: syncopated push-pull pulse with octave and fifth lifts.
-  const bassVol = lobby ? 0.022 : leaderboard ? 0.034 : tension ? 0.055 : 0.046
-  const bassSteps = [0, 3, 6, 8, 11, 14]
-  if (game && bassSteps.includes(stepInBar)) {
-    const lift = stepInBar === 6 || stepInBar === 14
-    const note = lift ? chord.root * 2 : stepInBar === 11 ? chord.notes[2] / 2 : chord.root
-    musicNote(note, lift ? 0.07 : 0.1, bassVol * (lift ? 0.72 : 1), at, 'triangle', 0.05, 0, 0, 1100)
-  } else if (victory && stepInBar % 2 === 0) {
-    musicNote(chord.root, 0.13, bassVol, at, 'triangle', 0.06, 0, 0, 900)
-  } else if (lobby && stepInBar % 4 === 0) {
-    musicNote(chord.root, 0.14, bassVol, at, 'triangle', 0.06, 0, 0, 900)
-  } else if (leaderboard && (stepInBar === 0 || stepInBar === 8)) {
-    musicNote(chord.root, 0.12, bassVol, at, 'triangle', 0.06, 0, 0, 900)
-  }
-
-  // Off-beat chord stabs create the quiz-show bounce.
-  if ([2, 6, 10, 14].includes(stepInBar) && (game || lobby || leaderboard)) {
-    chord.notes.forEach((freq, index) => {
-      musicNote(freq, 0.07, lobby ? 0.012 : leaderboard ? 0.014 : tension ? 0.02 : 0.018, at + index * 0.003, 'square', 0.05, (index - 1) * 0.22, 0.08, 4200)
-    })
-  }
-
-  // Fast bubbling arpeggio - the signature sparkle of the theme.
-  if ((game || victory || lobby) && !tension) {
-    const arp = [chord.notes[0], chord.notes[2], chord.notes[1], chord.notes[2]]
-    const arpNote = arp[stepInBar % 4] * (stepInBar % 8 < 4 ? 2 : 4)
-    musicNote(arpNote, 0.04, lobby ? 0.006 : victory ? 0.011 : 0.0075, at, 'square', 0.035, stepInBar % 2 ? 0.18 : -0.18, 0.05, 6500)
-  }
-  if (leaderboard && stepInBar % 2 === 0) {
-    const arp = [chord.notes[0], chord.notes[1], chord.notes[2], chord.notes[1]]
-    const note = arp[(stepInBar / 2) % 4] * 2
-    musicNote(note, 0.06, 0.012, at, 'triangle', 0.05, stepInBar % 4 ? 0.14 : -0.14, 0.08, 5200)
-  }
-
-  // The same main hook is heard in every mode. Every fourth loop the game
-  // drops into the lighter lobby phrase as a short breakdown.
-  const loop = Math.floor(step / 64)
-  const melody = victory ? QUIZPOP_VICTORY
-    : leaderboard ? QUIZPOP_LEADERBOARD
-    : lobby ? QUIZPOP_THEME
-    : (!tension && loop % 4 === 3) ? QUIZPOP_LOBBY
-    : QUIZPOP_THEME
-  for (const [positionInLoop, freq, dur] of melody) {
-    if (positionInLoop !== position) continue
-    const leadVol = lobby ? 0.038 : leaderboard ? 0.042 : victory ? 0.046 : tension ? 0.042 : 0.05
-    // Plucky square lead through a lowpass: the bright "toy synth" quiz voice.
-    musicNote(freq, dur, leadVol, at, leaderboard ? 'triangle' : 'square', lobby ? 0.1 : 0.06, -0.05, 0.14, lobby ? 3200 : 4600)
-    musicNote(freq * 2, Math.min(0.06, dur), leadVol * 0.22, at + 0.004, 'sine', 0.05, 0.09)
-    if (game) musicNote(freq * 0.5, Math.min(0.08, dur), 0.010, at + 0.004, 'triangle', 0.05, 0, 0, 900)
-  }
-
-  // Rising arpeggio under the final five-second countdown.
-  if (tension && [0, 2, 4, 6].includes(stepInBar)) {
-    const arpeggio = [chord.notes[0], chord.notes[1], chord.notes[2], chord.notes[1]][stepInBar / 2]
-    musicNote(arpeggio * 2, 0.06, 0.02, at, 'square', 0.05, 0.12, 0, 5200)
-  }
-
-  // Small end-of-loop flourish, never a full stop between bars.
-  if (stepInBar === 15 && bar === 3 && game) {
-    [987.77, 1174.66, 1567.98].forEach((freq, index) => {
-      musicNote(freq, 0.075, 0.019, at + index * 0.035, 'sine', 0.06, (index - 1) * 0.25, 0.12)
-    })
-  }
-}
-
-
-const QUIZPOP_LEADERBOARD = [
-  [0, 659.25, 0.11], [2, 783.99, 0.08], [4, 987.77, 0.10], [6, 1174.66, 0.08],
-  [8, 1046.50, 0.11], [10, 1174.66, 0.08], [12, 1318.51, 0.11], [14, 1567.98, 0.12],
-  [16, 698.46, 0.11], [18, 880.00, 0.08], [20, 1046.50, 0.10], [22, 1318.51, 0.08],
-  [24, 1174.66, 0.11], [26, 1318.51, 0.08], [28, 1567.98, 0.11], [30, 1760.00, 0.12],
-  [32, 783.99, 0.11], [34, 987.77, 0.08], [36, 1174.66, 0.10], [38, 1396.91, 0.08],
-  [40, 1318.51, 0.11], [42, 1396.91, 0.08], [44, 1567.98, 0.11], [46, 1760.00, 0.12],
-  [48, 880.00, 0.11], [50, 1046.50, 0.08], [52, 1318.51, 0.10], [54, 1567.98, 0.08],
-  [56, 1396.91, 0.11], [58, 1567.98, 0.08], [60, 1760.00, 0.11], [62, 1975.53, 0.18],
-];
-
-function musicScheduler() {
-  const c = ensure()
-  if (!c || c.state !== 'running' || !musicOn) return
-  const horizon = c.currentTime + MUSIC_LOOKAHEAD_MS / 1000
-  // If the main thread stalled (tab throttling, heavy render), skip the notes
-  // that were missed instead of firing them all at once - that burst sounded
-  // like a stutter/gap.
-  if (musicNextTime < c.currentTime - 0.02) musicNextTime = c.currentTime + 0.02
-  while (musicNextTime < horizon) {
-    musicTick(musicStep++, musicNextTime)
-    musicNextTime += musicStepSeconds
-  }
 }
 
 // Duck the music bus briefly whenever an effect fires, so SFX always cut
@@ -749,11 +464,8 @@ function loadTracks() {
           if (eventRequested && !eventSource) startEventTrack()
           return
         }
-        // The game asked for this mode while the synth was covering for it:
-        // swap to the recorded loop at the next safe moment.
-        if (musicMode === loadedMode && !trackSource && musicTimer) {
-          clearInterval(musicTimer)
-          musicTimer = null
+        // Start the selected recorded loop as soon as its MP3 has decoded.
+        if (musicMode && selectedTrackForMode(musicMode) === loadedMode && !trackSource) {
           startTrack(loadedMode, 0.3)
         }
       })
@@ -898,43 +610,26 @@ export function stopEventMusic(fade = 0.22) {
 }
 
 
-export function playMusic(mode = 'idle') {
+export function playMusic(mode = 'idle', forceRestart = false) {
   const nextMode = ['idle', 'game', 'tension', 'victory', 'leaderboard'].includes(mode) ? mode : 'idle'
-  const sameMode = musicMode === nextMode
-  if (sameMode && (trackSource || musicTimer)) return
+  const selectedTrack = selectedTrackForMode(nextMode)
+  const sameTrack = musicMode === nextMode && trackSource && trackMode === selectedTrack
   musicMode = nextMode
   if (!musicOn) { stopTrack(0.08); return }
+  if (sameTrack && !forceRestart) return
   const c = ensure()
   if (!c) return
+  if (trackMode !== selectedTrack || forceRestart) stopTrack(0.12)
   loadTracks()
-
-  // Prefer the rendered loop. It carries the full production (filters,
-  // layered voices, reverb) and loops with zero gap on a sample boundary.
-  if (trackBuffers.has(nextMode)) {
-    if (musicTimer) { clearInterval(musicTimer); musicTimer = null }
-    startTrack(nextMode, 0.16)
-    return
-  }
-
-  // Fallback: live synthesis (also covers the moment before the files decode).
-  stopTrack(0.12)
-  if (musicTimer) { clearInterval(musicTimer); musicTimer = null }
-  // Keep the step position on a mode change (e.g. game -> last-5-seconds) so
-  // the harmony continues instead of jumping back to bar one. stopMusic()
-  // already resets the position for a real stop/restart.
-  const bpm = nextMode === 'tension' ? 144 : nextMode === 'victory' ? 132 : nextMode === 'leaderboard' ? 108 : nextMode === 'game' ? 128 : 120
-  musicStepSeconds = 60 / bpm / 4
-  musicNextTime = c.currentTime + 0.045
-  musicTimer = setInterval(musicScheduler, MUSIC_SCHEDULER_MS)
-  musicScheduler()
+  // Wait for the selected original MP3 to decode; never substitute an
+  // algorithmically generated melody when the requested file is unavailable.
+  if (trackBuffers.has(selectedTrack)) startTrack(selectedTrack, 0.22)
 }
 
 export function stopMusic() {
-  if (musicTimer) { clearInterval(musicTimer); musicTimer = null }
+  stopMusicPreview(false)
   stopEventMusic(0.12)
   stopTrack(0.16)
-  musicStep = 0
-  musicNextTime = 0
 }
 
 // Pause while hidden to save battery, then resume the same arrangement on return.
@@ -942,7 +637,7 @@ let resumeAfterVisibility = false
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
-      resumeAfterVisibility = !!musicTimer || !!trackSource
+      resumeAfterVisibility = !!trackSource
       if (resumeAfterVisibility) stopMusic()
     } else if (resumeAfterVisibility) {
       resumeAfterVisibility = false

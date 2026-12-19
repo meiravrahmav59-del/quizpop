@@ -40,29 +40,8 @@ function createComboMilestonePayload(player, points, metadata = {}) {
   return payload;
 }
 
-const FASTEST_ROUND_BONUS = 250;
-
-/**
- * Award the once-per-round speed bonus to the quickest correct answerer.
- * The round stays "open" until the leaderboard is shown (or the game ends),
- * so the fastest correct answer across all three questions wins the bonus.
- * Mutates the player and the roundFastest marker, and is idempotent.
- */
-function awardRoundFastestBonus(players, roundFastest, bonus = FASTEST_ROUND_BONUS) {
-  if (!roundFastest || !roundFastest.id) return null;
-  if (roundFastest.bonusAwarded) return null;
-  const player = players && players[roundFastest.id];
-  roundFastest.bonusAwarded = true;
-  if (!player) return null;
-  const amount = Math.max(0, Math.round(Number(bonus) || 0));
-  if (!amount) return null;
-  player.score = Math.max(0, Math.round(Number(player.score) || 0)) + amount;
-  if (Number.isFinite(Number(player.lastPoints))) player.lastPoints = Number(player.lastPoints) + amount;
-  roundFastest.bonus = amount;
-  return { id: String(player.id), name: String(player.name || roundFastest.name || ''), bonus: amount, total: player.score };
-}
-
-function normalizePin(value) {  return String(value ?? '').replace(/\D/g, '').slice(0, 6);
+function normalizePin(value) {
+  return String(value ?? '').replace(/\D/g, '').slice(0, 6);
 }
 
 // QUIZPOP's requested rhythm: show the progress board after every third
@@ -95,4 +74,4 @@ function cachedPhaseAdvance(lastAdvance, requestedPhaseId) {
   return { ...lastAdvance.result, duplicate: true, actionId: lastAdvance.actionId || null };
 }
 
-module.exports = { calcPoints, createComboMilestonePayload, normalizePin, shouldShowLeaderboardAfterQuestion, getEscapeLockProgress, isCurrentPhase, cachedPhaseAdvance, awardRoundFastestBonus, FASTEST_ROUND_BONUS };
+module.exports = { calcPoints, createComboMilestonePayload, normalizePin, shouldShowLeaderboardAfterQuestion, getEscapeLockProgress, isCurrentPhase, cachedPhaseAdvance };

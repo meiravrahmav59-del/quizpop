@@ -9,12 +9,3 @@ release/
 
 # Local ngrok credential; never include it in shared project archives.
 tools/ngrok.yml
-
-# Deployment: large media is fetched during the build (scripts/prepare-static-assets.mjs)
-# instead of being stored in git. Local files are untouched.
-client/public/mediapipe/
-client/public/assets/models/
-tools/
-previews/
-
-*.log

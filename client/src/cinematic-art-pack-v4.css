@@ -1,0 +1,259 @@
+/* QUIZPOP Art Pack V4 — real, dedicated stage artwork for the full live flow.
+   Each screen receives its own background; all game text, scores and player photos
+   remain live React content layered above the artwork. */
+:root {
+  --qp-v4-night: #07091c;
+  --qp-v4-gold: #ffe0a0;
+  --qp-v4-line: rgba(255, 220, 145, .42);
+  --qp-v4-glass: rgba(8, 13, 34, .82);
+}
+
+.quizpop-home,
+.quizpop-create,
+.quizpop-settings,
+.quizpop-editor-shell,
+.quizpop-host-lobby,
+.quizpop-host-question,
+.quizpop-host-reveal,
+.quizpop-player-join,
+.quizpop-player-lobby,
+.quizpop-player-wait,
+.quizpop-player-question,
+.quizpop-player-result,
+.quizpop-courtroom-vote,
+.quizpop-player-courtroom,
+.quiz-board-stage,
+.quizpop-podium-shell,
+.quizpop-summary {
+  background-color: var(--qp-v4-night) !important;
+  background-repeat: no-repeat !important;
+  background-size: cover !important;
+  background-position: center center !important;
+  background-attachment: fixed !important;
+}
+
+/* Home and authoring: matching neon stage architecture, not a flat gradient. */
+.quizpop-home {
+  background-image:
+    linear-gradient(90deg, rgba(5,8,24,.72), rgba(5,8,24,.30) 50%, rgba(5,8,24,.72)),
+    linear-gradient(180deg, rgba(5,8,24,.18), rgba(5,8,24,.72)),
+    url('/assets/cinematic/quizpop-arena-home.webp') !important;
+}
+.quizpop-create,
+.quizpop-settings {
+  background-image:
+    linear-gradient(115deg, rgba(6,9,25,.82), rgba(12,13,37,.58) 52%, rgba(6,9,25,.8)),
+    url('/assets/cinematic/quizpop-player-entry.webp') !important;
+}
+.quizpop-editor-shell {
+  background-image:
+    linear-gradient(115deg, rgba(5,8,24,.86), rgba(9,14,37,.66)),
+    url('/assets/cinematic/quizpop-question-platform.webp') !important;
+}
+.quizpop-editor-shell .psy-bg { opacity: .2 !important; }
+
+/* Host lobby and live question stage. */
+.quizpop-host-lobby {
+  background-image:
+    linear-gradient(110deg, rgba(5,9,25,.82), rgba(5,9,25,.56) 50%, rgba(5,9,25,.82)),
+    url('/assets/cinematic/quizpop-player-entry.webp') !important;
+}
+.quizpop-host-question,
+.quizpop-player-question {
+  background-image:
+    linear-gradient(180deg, rgba(4,8,24,.72), rgba(5,7,23,.40) 50%, rgba(5,7,23,.74)),
+    url('/assets/cinematic/quizpop-question-platform.webp') !important;
+}
+.quizpop-host-question > div[style*="min-height"] > div:first-child,
+.quizpop-host-reveal > div[style*="min-height"] > div:first-child {
+  background: linear-gradient(145deg, rgba(8,15,38,.95), rgba(21,22,52,.91)) !important;
+  border: 1px solid var(--qp-v4-line) !important;
+  border-radius: 22px !important;
+  color: #fff1d1 !important;
+  box-shadow: 0 18px 48px rgba(0,0,0,.42), 0 0 36px rgba(111,90,255,.16), inset 0 1px 0 rgba(255,255,255,.12) !important;
+  backdrop-filter: blur(12px) saturate(1.25) !important;
+}
+.quizpop-host-question .answer-btn,
+.quizpop-player-question .player-answer-btn {
+  border: 1px solid rgba(255,255,255,.28) !important;
+  border-radius: 19px !important;
+  box-shadow: 0 12px 30px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.2) !important;
+  transition: transform .18s ease, filter .18s ease, box-shadow .18s ease !important;
+}
+.quizpop-host-question .answer-btn:hover,
+.quizpop-player-question .player-answer-btn:active {
+  transform: translateY(-3px) scale(1.012) !important;
+  filter: brightness(1.12) saturate(1.12) !important;
+  box-shadow: 0 18px 38px rgba(0,0,0,.4), 0 0 24px rgba(255,226,145,.18) !important;
+}
+
+/* Answer reveal: dedicated chamber with breathing space for the live percentage bars. */
+.quizpop-host-reveal {
+  background-image:
+    linear-gradient(180deg, rgba(3,7,22,.78), rgba(5,8,24,.48) 55%, rgba(4,7,22,.83)),
+    url('/assets/cinematic/quizpop-answer-chamber.webp') !important;
+}
+.quizpop-host-reveal .quiz-reveal-options { gap: clamp(12px, 1.6vw, 20px) !important; }
+.quizpop-host-reveal .quiz-reveal-option {
+  border: 1px solid rgba(255,229,174,.26) !important;
+  border-radius: 20px !important;
+  box-shadow: 0 18px 42px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.16) !important;
+}
+
+/* Leaderboard: the new stage is behind the existing live rows and animated drapes. */
+.quiz-board-stage {
+  position: relative !important;
+  overflow: hidden !important;
+  isolation: isolate !important;
+  background-image:
+    linear-gradient(180deg, rgba(4,8,24,.42), rgba(5,8,24,.60)),
+    url('/assets/cinematic/quizpop-champion-screen.webp') !important;
+}
+.quiz-board-stage::after {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 16%, rgba(255,218,130,.16), transparent 44%), linear-gradient(180deg, transparent 45%, rgba(4,7,20,.40));
+}
+.quiz-board-content { z-index: 3 !important; }
+.quiz-board-curtain { z-index: 6 !important; }
+.quiz-board-stage.is-curtains-open .quiz-board-curtain.left {
+  transform: translateX(-102%);
+  animation: quiz-curtain-left-v4 1.12s cubic-bezier(.18,.78,.22,1) .08s both !important;
+}
+.quiz-board-stage.is-curtains-open .quiz-board-curtain.right {
+  transform: translateX(102%);
+  animation: quiz-curtain-right-v4 1.12s cubic-bezier(.18,.78,.22,1) .08s both !important;
+}
+@keyframes quiz-curtain-left-v4 { from { transform: translateX(0); } to { transform: translateX(-102%); } }
+@keyframes quiz-curtain-right-v4 { from { transform: translateX(0); } to { transform: translateX(102%); } }
+.quiz-board-stage.is-curtains-open .quiz-board-curtain.left,
+.quiz-board-stage.is-curtains-open .quiz-board-curtain.right { border-color: rgba(255,225,157,.9) !important; }
+.quiz-board-stage .quiz-board-header h2 { text-shadow: 0 4px 0 rgba(0,0,0,.5), 0 0 30px rgba(255,207,104,.5) !important; }
+.quiz-board-stage .quiz-board-row { min-height: clamp(62px,9vh,84px); border-radius: 17px !important; }
+
+/* Winner podium and final champion reveal. */
+.quizpop-podium-shell {
+  background-image:
+    linear-gradient(180deg, rgba(5,8,22,.25), rgba(5,8,22,.58)),
+    url('/assets/cinematic/quizpop-winners-podium.webp') !important;
+}
+.quizpop-podium-shell .stage {
+  background-image:
+    linear-gradient(180deg, rgba(5,8,22,.10), rgba(5,8,22,.38)),
+    url('/assets/cinematic/quizpop-winners-podium.webp') !important;
+}
+
+/* Courtroom, escape mode, and player entry get purpose-built environments. */
+.quizpop-courtroom-vote,
+.quizpop-player-courtroom {
+  background-image:
+    linear-gradient(180deg, rgba(6,7,22,.58), rgba(6,7,22,.72)),
+    url('/assets/cinematic/quizpop-courtroom-gavel.webp') !important;
+}
+.quizpop-escape-screen {
+  background-image:
+    linear-gradient(180deg, rgba(4,7,25,.38), rgba(5,8,24,.72)),
+    url('/assets/cinematic/quizpop-escape-portal.webp') !important;
+}
+.quizpop-player-join {
+  background-image:
+    linear-gradient(180deg, rgba(5,8,24,.45), rgba(5,8,24,.78)),
+    url('/assets/cinematic/quizpop-player-entry.webp') !important;
+}
+.quizpop-player-lobby,
+.quizpop-player-wait {
+  background-image:
+    linear-gradient(180deg, rgba(4,8,24,.66), rgba(5,8,24,.76)),
+    url('/assets/cinematic/quizpop-arena-home.webp') !important;
+}
+.quizpop-player-wait .psy-bg { opacity: .13 !important; }
+.quizpop-player-result {
+  background-image:
+    linear-gradient(180deg, rgba(4,8,24,.6), rgba(5,8,24,.78)),
+    url('/assets/cinematic/quizpop-answer-chamber.webp') !important;
+}
+.quizpop-summary {
+  background-image:
+    linear-gradient(180deg, rgba(4,8,24,.58), rgba(5,8,24,.76)),
+    url('/assets/cinematic/quizpop-champion-screen.webp') !important;
+}
+
+/* Functional sound controls: visible labels, selectable modes, and obvious preview action. */
+.quizpop-sound-style-row {
+  display: grid;
+  grid-template-columns: 1fr minmax(150px, 1.2fr) auto;
+  align-items: center;
+  gap: 9px;
+  margin-top: 12px;
+}
+.quizpop-sound-style-row label { font-size: 13px; color: #f2dfbd !important; font-weight: 900; }
+.quizpop-sound-style-row select {
+  min-width: 0;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(255,222,150,.44);
+  color: #fff0cb;
+  background: #10182f;
+  font: inherit;
+  font-weight: 800;
+}
+.quizpop-sound-preview {
+  padding: 9px 12px;
+  border: 1px solid rgba(255,225,157,.45);
+  border-radius: 10px;
+  color: #171321;
+  background: linear-gradient(135deg,#fff0bd,#d7a646);
+  font: inherit;
+  font-weight: 950;
+  cursor: pointer;
+}
+.quizpop-sound-preview:disabled { opacity: .45; cursor: not-allowed; }
+@media (max-width: 680px) {
+  .quizpop-sound-style-row { grid-template-columns: 1fr 1fr; }
+  .quizpop-sound-style-row label { grid-column: 1 / -1; }
+  .quizpop-sound-preview { grid-column: 1 / -1; }
+  .quiz-board-stage { background-attachment: scroll !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quiz-board-stage.is-curtains-open .quiz-board-curtain.left,
+  .quiz-board-stage.is-curtains-open .quiz-board-curtain.right {
+    animation: none !important;
+  }
+  .quiz-board-stage.is-curtains-open .quiz-board-curtain.left { transform: translateX(-102%) !important; }
+  .quiz-board-stage.is-curtains-open .quiz-board-curtain.right { transform: translateX(102%) !important; }
+}
+.quizpop-summary {
+  background-image:
+    linear-gradient(180deg, rgba(4,7,22,.42), rgba(5,8,24,.7)),
+    url('/assets/cinematic/quizpop-curtain-stage.webp') !important;
+}
+.quizpop-player-question > div[style*="min-height"] > div[style*="background"] {
+  background: linear-gradient(145deg, rgba(8,15,38,.95), rgba(21,22,52,.93)) !important;
+  color: #fff1d1 !important;
+  border: 1px solid var(--qp-v4-line) !important;
+  box-shadow: 0 14px 34px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.13) !important;
+  backdrop-filter: blur(11px) saturate(1.2) !important;
+}
+.quizpop-player-question > div[style*="min-height"] > div[style*="background"] div:first-child { color: #ffe2a0 !important; }
+@media (max-width: 760px) {
+  .quizpop-home,
+  .quizpop-create,
+  .quizpop-settings,
+  .quizpop-editor-shell,
+  .quizpop-host-lobby,
+  .quizpop-host-question,
+  .quizpop-host-reveal,
+  .quizpop-player-join,
+  .quizpop-player-lobby,
+  .quizpop-player-wait,
+  .quizpop-player-question,
+  .quizpop-player-result,
+  .quizpop-courtroom-vote,
+  .quizpop-player-courtroom,
+  .quiz-board-stage,
+  .quizpop-podium-shell,
+  .quizpop-summary { background-attachment: scroll !important; }
+}

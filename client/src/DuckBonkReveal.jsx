@@ -13,10 +13,10 @@ function seedOf(value) {
 }
 
 /**
- * A harmless cartoon reveal: a friendly duck waddles across a small theatre
- * stage toward the portrait seated in a witness chair, taps the spring cushion
- * beside the chair with a padded toy mallet, and reveals the processed funny
- * portrait. The mallet never touches the participant or their face.
+ * A harmless cartoon reveal: a friendly duck waddles onto the courtroom stage,
+ * taps a springy cushion beside the witness chair with a padded toy mallet,
+ * and a magical sparkle reveals the opted-in funny portrait. No contact or
+ * impact is shown on the participant.
  */
 export default function DuckBonkReveal({
   originalPhoto = null,
@@ -28,7 +28,6 @@ export default function DuckBonkReveal({
   variant = 'quick',
   animateWithoutPhoto = false,
   playSound = true,
-  intensity = 3,
   className = '',
   style,
 }) {
@@ -81,46 +80,23 @@ export default function DuckBonkReveal({
   const isPlaying = phase === 'walk' || phase === 'impact' || phase === 'revealed'
   const isBonked = phase === 'impact' || isRevealed
   const showFallback = !funnyPhoto && !originalPhoto
-  const heat = Math.max(1, Math.min(5, Math.round(Number(intensity) || 3)))
   const vars = {
     '--db-walk-duration': timings.walk,
     '--db-hammer-delay': timings.hammerDelay,
     '--db-hammer-duration': timings.hammerDuration,
-    '--db-heat': String(heat),
   }
 
   return (
     <div
-      className={`duck-bonk-frame duck-bonk-${variant} ${cinematic ? 'duck-bonk-cinematic' : ''} ${heat >= 4 ? 'duck-bonk-hot' : ''} ${shouldAnimate && isBonked ? 'is-bonked' : ''} ${isPlaying ? 'is-playing' : ''} ${phase === 'impact' ? 'is-impact' : ''} ${isRevealed ? 'is-revealed' : ''} ${className}`.trim()}
+      className={`duck-bonk-frame duck-bonk-${variant} ${cinematic ? 'duck-bonk-cinematic' : ''} ${shouldAnimate && isBonked ? 'is-bonked' : ''} ${isPlaying ? 'is-playing' : ''} ${phase === 'impact' ? 'is-impact' : ''} ${isRevealed ? 'is-revealed' : ''} ${className}`.trim()}
       style={{ ...vars, ...style }}
       role="img"
       aria-label={alt}
     >
-      {cinematic && <div className="duck-bonk-stage-curtains" aria-hidden="true" />}
       {cinematic && <div className="duck-bonk-spotlight" aria-hidden="true" />}
-      {cinematic && <div className="duck-bonk-flash" aria-hidden="true" />}
-      {cinematic && <div className="duck-bonk-shockwave" aria-hidden="true" />}
-      {cinematic && <div className="duck-bonk-shockwave second" aria-hidden="true" />}
-      {cinematic && <div className="duck-bonk-dust" aria-hidden="true">{[0,1,2,3,4,5].map((index) => <i key={index} style={{ '--i': index }} />)}</div>}
-      {cinematic && (
-        <div className="duck-bonk-confetti" aria-hidden="true">
-          {Array.from({ length: 14 }).map((_, index) => {
-            const angle = (index * 25.7 - 90) * (Math.PI / 180)
-            return <i key={index} style={{ '--i': index, '--tx': `${Math.round(Math.cos(angle) * 150)}px`, '--ty': `${Math.round(Math.sin(angle) * 150 + 70)}px`, '--d': `${(index % 4) * 0.05}s` }} />
-          })}
-        </div>
-      )}
-      {cinematic && (
-        <div className="duck-bonk-chair" aria-hidden="true">
-          <div className="duck-bonk-chair-back" />
-          <div className="duck-bonk-seated-body"><i /></div>
-          <div className="duck-bonk-chair-seat" />
-          <div className="duck-bonk-chair-legs" />
-        </div>
-      )}
       {originalPhoto && (
         <img
-          className={`duck-bonk-photo original ${isRevealed && funnyPhoto ? 'is-hidden' : ''}`}
+          className={`duck-bonk-photo original ${isRevealed && funnyPhoto ? 'is-hidden' : ''} ${isRevealed && !funnyPhoto ? warpClass : ''}`}
           src={originalPhoto}
           alt=""
           draggable="false"
@@ -139,8 +115,8 @@ export default function DuckBonkReveal({
           {isRevealed && animateWithoutPhoto ? '🤪' : fallback}
         </div>
       )}
-      {cinematic && <div className="duck-bonk-stage-floor" aria-hidden="true" />}
-      {cinematic && <div className="duck-bonk-cushion" aria-hidden="true"><span>בּוֹיְנְג!</span></div>}
+      {cinematic && <div className="duck-bonk-stand" aria-hidden="true" />}
+      {cinematic && <div className="duck-bonk-cushion" aria-hidden="true"><span>בּוֹיְנְג</span></div>}
       {!originalPhoto && funnyPhoto && !isRevealed && <div className="duck-bonk-secret-shade" aria-hidden="true" />}
 
       {isPlaying && (
